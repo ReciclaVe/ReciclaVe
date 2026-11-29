@@ -25,3 +25,16 @@
 - Contratos REST existentes sin cambios.
 - Pruebas I2/I3/I4/I5 ejecutadas contra el estado refactorizado.
 - No se realizaron mediciones físicas, cotizaciones reales ni cambios de alcance documental.
+
+## Seguimiento — segundo pase de modularización
+
+- Extraída la lógica de autenticación, ledger y dominios de la API a `backend/handlers/`.
+- `backend/server.js` conserva el arranque, la composición de dependencias y el enrutamiento HTTP.
+- Contratos HTTP y comportamiento existentes preservados.
+
+### Validación del segundo pase
+
+- `npm test`: 11 pruebas aprobadas y verificación documental aprobada.
+- `npx eslint backend/server.js backend/handlers/*.js`: aprobado sin errores ni advertencias.
+- `npx knip --no-exit-code`: aprobado.
+- `git diff --check`: aprobado.
