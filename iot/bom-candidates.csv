@@ -1,0 +1,20 @@
+category,item,reference_usd,quantity,status,scope
+node,Filamento PETG 1 kg,20,1,referencia_presupuesto,prototipo_a
+node,Modulo RF LoRa SX1262,19.32,1,referencia_presupuesto,prototipo_a
+node,ESP32-S3 WROOM N16R8,12.5,1,referencia_presupuesto,prototipo_a
+node,TP4056A SMD,11.76,1,referencia_presupuesto,prototipo_a
+node,Lamina baquelita PCB 9x15,11.74,1,referencia_presupuesto,prototipo_a
+node,CI FS8205A,10.78,1,referencia_presupuesto,prototipo_a
+node,Sensor JSN-SR04 waterproof,9.5,1,referencia_presupuesto,prototipo_a
+node,Panel solar 5V 200mA,11.46,1,referencia_presupuesto,prototipo_a
+node,Diodo 1N5819 pack 10,2.5,1,referencia_presupuesto,prototipo_a
+node,Modulo TP4056,2.2,1,referencia_presupuesto,prototipo_a
+node,Celda 10kg y HX711,12,1,referencia_presupuesto,prototipo_a
+node,Bateria 18650,6.5,1,referencia_presupuesto,prototipo_a
+node,Portapilas 18650,3,1,referencia_presupuesto,prototipo_a
+temperature,Sensor temperatura DS18B20/BME280,0,1,cotizar,pending
+lid,Interruptor tapa IP67,0,1,cotizar,pending
+gateway,Gateway LoRaWAN,0,1,cotizar,banda_por_verificar
+gateway,UPS gateway,0,1,cotizar,pending
+scale,Bascula plataforma 100-150kg,0,1,cotizar,piloto
+metrology,Pesas patron y certificado,0,1,cotizar,piloto

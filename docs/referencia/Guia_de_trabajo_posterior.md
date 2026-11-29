@@ -13,7 +13,7 @@ Convertir la propuesta y la demo actual en un MVP medible, seguro y defendible p
 - [ ] Crear una tabla maestra de supuestos: capacidad, materiales, volumen mensual, puestos, costos, tokens y beneficios. Indicar fuente, fecha, unidad y si cada dato es medido, cotizado o estimado.
 - [ ] Conciliar los escenarios económicos del [anteproyecto](Anteproyecto.md), el [documento del proyecto](../pdf/Documento_del_proyecto_Gran_Caracas.pdf) y la [ficha técnica](../Ficha_Tecnica_Venezuela_Innova_2026.docx).
 - [ ] Recalcular y corregir el [presupuesto](../pdf/Presupuesto_Proyecto_Reciclaje_v2.pdf): los totales consolidados no coinciden entre el PDF y la ficha, y algunas sumas del PDF tampoco cuadran con sus subtotales.
-- [ ] Actualizar el README: la demo está en la raíz (`index.html`), no en `demo/index.html`.
+- [x] Actualizar el README: la demo está en la raíz (`index.html`), no en `demo/index.html`.
 
 **Salida:** documentos coherentes y un alcance MVP aprobado por el equipo.
 

@@ -1,5 +1,7 @@
 DOSSIER TÉCNICO & PRESUPUESTARIO ACTUALIZADO (V2) **Proyecto: Sistema de Reciclaje con Contenedor Madre Inteligente y Compactadora Hidráulica** 
 
+> **Nota I5 — Corrección de reconciliación:** Las tablas originales siguientes contienen referencias estimadas y una corrección aritmética debe prevalecer. No son cotizaciones ni mediciones. Las sumas indicadas se auditan contra los componentes de la misma sección.
+
 # **1. Descripción General del Proyecto** 
 
 El proyecto consta de **dos prototipos independientes** que se desarrollan y presupuestan por separado, complementados por un conjunto de insumos de taller, herramientas de soldadura y perfilería de tornillería/tornillería varia: 
@@ -124,8 +126,8 @@ Proyecto: Reciclaje Inteligente & Compactadora (v2)
 |4<br>Cilindro hidráulico doble efecto (40<br>mm, 200–300 mm)|45 – 150|1 ud o kit<br>sellos|15 – 150|Desgaste periódico de los retenes<br>internos por fricción.|
 |5<br>Acero A36 (planchas y perfiles, 15–<br>25 kg)|20 – 50|2–3 kg extra|3 – 12|Refuerzo de uniones o reparación de<br>platinas.|
 |6<br>Pintura anticorrosiva / epóxica|10 – 20|1 bote extra|10 – 20|Protección ambiental y retoque final<br>de presentación.|
-|**Subtotales B (Acero A36)**|**225 – 575**<br>**USD**|**—**|**73 – 297**<br>**USD**||
-|**TOTAL PROTOTIPO B (A36 CON REP**|**UESTOS)**||**≈ 298 – 872**|**USD**|
+|**Subtotales B (Acero A36)**|**235 – 595**<br>**USD**|**—**|**73 – 297**<br>**USD**||
+|**TOTAL PROTOTIPO B (A36 CON REPUESTOS)**||**308 – 892**|**USD**|
 |**.2 Opción Duradera — Estruc**|**tura en Acer**<br>**Coste Est**|**o Inoxidable**<br>**Reuesto**|**304/316**<br>**Coste Re**||
 |**#**<br>**Componente / Servicio**|**.**<br>**(USD)**|**p**<br>**Rec.**|**p.**<br>**(USD)**|**Motivo / Observación**|
 |1<br>Mano de obra (soldadura TIG<br>especializada)|120 – 300|N/A|0|Mano de obra técnica en soldadura<br>TIG e inoxidable.|
@@ -134,7 +136,7 @@ Proyecto: Reciclaje Inteligente & Compactadora (v2)
 |4<br>Cilindro hidráulico doble efecto|45 – 150|1 ud o kit<br>sellos|15 – 150|Mantenimiento preventivo de<br>estanqueidad.|
 |5<br>Acero inoxidable 304 (15–25 kg)|45 – 80|2–3 kg extra|3 – 12|Estructura resistente a la corrosión<br>extrema.|
 |**Subtotales B (Acero Inox)**|**290 – 705**<br>**USD**|**—**|**63 – 277**<br>**USD**||
-|**TOTAL PROTOTIPO B (INOX 304 CON**|**REPUESTOS)**||**≈ 353 – 982 U**|**SD**|
+|**TOTAL PROTOTIPO B (INOX 304 CON REPUESTOS)**||**353 – 982**|**USD**|
 
 
 
@@ -165,7 +167,7 @@ Proyecto: Reciclaje Inteligente & Compactadora (v2)
 |**Prototipo A — Contenedor Madre (Sensado +**<br>**Pesaje)**|133,26|124,04|**≈ 257,30**|
 |**Herramientas y Soldadura**|32,00|0,00|**32,00**|
 |**Tornillería y Elementos de Sujeción**|150,00|0,00|**150,00**|
-|**Prototipo B — Compactadora (Acero A36)**|225 – 575|73 – 297|**≈ 298 – 872**|
+|**Prototipo B — Compactadora (Acero A36)**|235 – 595|73 – 297|**308 – 892**|
 |**Prototipo B — Compactadora (Acero Inox 304)**|290 – 705|63 – 277|**≈ 353 – 982**|
 
 
@@ -174,12 +176,12 @@ Proyecto: Reciclaje Inteligente & Compactadora (v2)
 
 |**Configuración Combinada Completa**|**Total Principal**<br>**(USD)**|**Total Repuestos /**<br>**Adicionales (USD)**|**TOTAL GENERAL**<br>**PROYECTO (USD)**|
 |---|---|---|---|
-|**A + Soldadura + Tornillería + B (Acero**<br>**A36)**|518,26 – 868,26|197,04 – 421,04|**≈ 715,30 – 1.289,30**|
-|**A + Soldadura + Tornillería + B (Acero**<br>**Inox 304)**|**583,26 – 998,26**|**187,04 – 401,04**|**≈ 770,30 – 1.399,30**|
+|**A + Soldadura + Tornillería + B (Acero**<br>**A36)**|550,26 – 910,26|197,04 – 421,04|**747,30 – 1.331,30**|
+|**A + Soldadura + Tornillería + B (Acero**<br>**Inox 304)**|605,26 – 1.020,26|187,04 – 401,04|**792,30 – 1.421,30**|
 
 
 
-**Nota de balance presupuestario:** La inclusión del módulo de pesaje HX711, batería Li-ion con portapila, kit de soldadura ($32 USD) y la partida de tornillería ($150 USD) eleva la base del proyecto en $195,26 USD en total respecto a la versión anterior, garantizando un presupuesto de compra cerrado y listo para ejecución sin imprevistos. 
+**Nota de balance presupuestario:** La suma directa de celda/HX711 (12,00), batería Li-ion (6,50), portapila (3,00), soldadura (32,00) y tornillería (150,00) es **203,50 USD**; incluye 207,50 USD si se añade el módulo/repuesto HX711 de 4,00 USD. Estas cifras son estimaciones y aún requieren cotizaciones locales. El presupuesto no incluye todavía báscula de plataforma, gateway LoRaWAN ni UPS.
 
 # **8. Recomendaciones Finales** 
 

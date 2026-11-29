@@ -1,0 +1,21 @@
+{
+  "version": "4.0.0",
+  "status": "propuesta_piloto_sujeta_convenio",
+  "communal": [
+    {"id":"COMUNAL-ASEO","name":"Tasa municipal de aseo","priority":1,"requires_agreement":true,"agreement_status":"pendiente"},
+    {"id":"COMUNAL-ELECTRICIDAD","name":"Electricidad (areas comunes)","priority":2,"requires_agreement":true,"agreement_status":"pendiente"},
+    {"id":"COMUNAL-AGUA","name":"Agua potable (tomas comunales)","priority":3,"requires_agreement":true,"agreement_status":"pendiente"}
+  ],
+  "empresarial": [
+    {"id":"EMPRESARIAL-DESCUENTO","name":"Descuento comercial aliado","requires_agreement":true,"agreement_status":"pendiente"},
+    {"id":"EMPRESARIAL-BENEFICIO","name":"Beneficio operativo","requires_agreement":true,"agreement_status":"pendiente"},
+    {"id":"EMPRESARIAL-INCENTIVO","name":"Incentivo tributario/municipal","requires_agreement":true,"agreement_status":"pendiente"}
+  ],
+  "educativa": [
+    {"id":"EDUCATIVA-EQUIPOS","name":"Dotacion de equipos","pricing_status":"pendiente_cotizacion"},
+    {"id":"EDUCATIVA-MESAS","name":"Mesas y sillas escolares","pricing_status":"pendiente_cotizacion"},
+    {"id":"EDUCATIVA-MOBILIARIO","name":"Mobiliario escolar","pricing_status":"pendiente_cotizacion"},
+    {"id":"EDUCATIVA-INFRAESTRUCTURA","name":"Mejoras menores de infraestructura","pricing_status":"pendiente_cotizacion"}
+  ],
+  "individual": []
+}

@@ -1,0 +1,13 @@
+metric,value,unit,status,source,as_of,note
+token_value,0.01,USD/token,ESTIMADO,Sistema_informatico_v3.md,2026-11-28,equivalencia contable
+pilot_volume_low,35,t/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,residuos secos
+pilot_volume_high,98,t/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,residuos secos
+material_income_conservative,6700,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,materiales comercializables
+material_income_intermediate,21900,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,materiales comercializables
+material_income_favorable,44900,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,materiales comercializables
+token_cost_conservative,1700,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,segun escenario
+token_cost_intermediate,3300,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,segun escenario
+token_cost_favorable,4900,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,segun escenario
+opex_reference,45000,USD/mes,ESTIMADO,Documento_del_proyecto_Gran_Caracas.md,2026-11-28,rango 26000-68000
+emission_reserve_low,10,pct/mes,ESTIMADO,Sistema_informatico_v3.md,2026-11-28,limite minimo
+emission_reserve_high,12,pct/mes,ESTIMADO,Sistema_informatico_v3.md,2026-11-28,limite maximo

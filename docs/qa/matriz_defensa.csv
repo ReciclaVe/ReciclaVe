@@ -1,0 +1,11 @@
+id,category,status,evidence,required_action
+DF-01,documentacion,EN_PROCESO,README y documentos vivos actualizados,Completar paridad con documentos financieros y ficha tecnica
+DF-02,demostracion,APROBADO,pruebas I2/I3/I4 aprobadas,Conservar evidencia al congelar release
+DF-03,mediciones,PENDIENTE,sin ensayos fisicos reproducibles,Ejecutar prueba de campo 168 horas
+DF-04,cotizaciones,PENDIENTE,BOM solo referencial,Obtener tres cotizaciones comparables
+DF-05,presupuesto,EN_PROCESO,se detectaron errores aritmeticos documentados,Emitir Presupuesto v2.1/v3 corregido
+DF-06,metrologia,PENDIENTE,sin certificados Sencamer,Calibrar pesas y plataforma
+DF-07,universidad,PENDIENTE,sin acta UNI recibida,Registrar exigencias UNI-XXX
+DF-08,convenios,PENDIENTE,sin cartas o avales verificables,Completar carta Alcaldia/comunas/aliados
+DF-09,seguridad,EN_PROCESO,JWT demo y RBAC implementados,Validar despliegue TLS y secretos en produccion
+DF-10,coordenadas,PENDIENTE,dos puntos pendientes y planta provisional,Levantar GPS y validar nombres oficiales

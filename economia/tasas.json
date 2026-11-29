@@ -1,0 +1,13 @@
+{
+  "version": "4.0.0",
+  "unit": "tokens_por_10kg",
+  "status": "propuesta_piloto",
+  "rates": [
+    {"material":"aluminio","rate":160,"minimum":120,"maximum":200},
+    {"material":"plasticos","rate":75,"minimum":50,"maximum":100},
+    {"material":"metales_ferrosos","rate":30,"minimum":20,"maximum":40},
+    {"material":"papel_carton","rate":28,"minimum":20,"maximum":35},
+    {"material":"vidrio","rate":10,"minimum":5,"maximum":15}
+  ],
+  "blocked": ["organicos"]
+}

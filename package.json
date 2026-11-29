@@ -1,0 +1,29 @@
+{
+  "name": "reciclave-i2",
+  "private": true,
+  "version": "3.0.0",
+  "description": "API REST piloto del proyecto ReciclaVe",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "node --watch backend/server.js",
+    "test": "node --test backend/server.test.js iot/telemetry.test.js && node docs/qa/check-i5.js",
+    "seed": "node backend/seed.js",
+    "prepare": "husky"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "eslint": "^10.16.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "husky": "^9.1.7",
+    "knip": "^6.49.0",
+    "lint-staged": "^17.6.3"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix --max-warnings=0"
+    ]
+  }
+}

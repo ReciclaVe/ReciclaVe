@@ -1,0 +1,35 @@
+{
+  "version": "4.0.0",
+  "phase": "piloto",
+  "token_usd": 0.01,
+  "formula": "round(peso_neto_kg / 10 * tasa_material * factor_calidad)",
+  "quality_factors": {
+    "limpio": 1.0,
+    "contaminado": 0.5
+  },
+  "rounding": "half-up-entero",
+  "minimum_tokens": 1,
+  "pilot_weight_kg": {
+    "minimum": 0.1,
+    "maximum": 200
+  },
+  "emission_reserve": {
+    "minimum_income_fraction": 0.10,
+    "maximum_income_fraction": 0.12,
+    "monthly_allocation_required": true
+  },
+  "audit": {
+    "retiro_every": 10,
+    "additional_anomaly_threshold_pct": 20
+  },
+  "expiration": {
+    "pilot": null,
+    "individual_launch_days": 180
+  },
+  "reversal": {
+    "allowed_types": ["reverso_emision", "reverso_canje", "expiracion"],
+    "deletion_allowed": false,
+    "negative_balance_allowed": false
+  },
+  "organic_active": false
+}

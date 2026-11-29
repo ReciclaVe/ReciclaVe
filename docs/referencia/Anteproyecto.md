@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Línea base histórica — no vigente.** Este documento conserva el planteamiento conceptual original. La arquitectura vigente separa el Contenedor Fase 1 de la compactadora Fase 2, excluye orgánicos del piloto inicial y utiliza el esquema institucional de `Sistema_informatico_v3.md`. No se deben presentar sus cifras ni alcance como resultados medidos.
+
 ## Anteproyecto: Sistema Inteligente de Gestión, Compactación y Valorización de Residuos Sólidos Municipales
 
 Documento conceptual y estudio preliminar de factibilidad técnica, económica y ambiental para Venezuela. Noviembre de 2026.

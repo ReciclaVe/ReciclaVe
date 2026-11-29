@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Línea base histórica — no vigente.** Este resumen conserva la presentación conceptual original. Para defensa, use el alcance institucional y los datos verificables de `Sistema_informatico_v3.md`. No presentar estimaciones como mediciones.
+
 # PROYECTO: Sistema Inteligente de Gestión y Valorización de Residuos Municipales
 **Contexto:** Modelo de factibilidad técnica, económica y ambiental para Venezuela. Piloto Noviembre 2026.
 **Objetivo del documento:** Este es el resumen estructurado de mi presentación visual (diapositivas) para el evento Venezuela Innova.
@@ -129,8 +132,3 @@
 *   **Etapa 3:** Transformación Industrial (Instalación de líneas de reciclaje mecánico, hidropulpado y procesamiento de metales).
 *   **Etapa 4:** Expansión y Orgánicos (Escalabilidad regional, compostaje masivo y evaluación para captura de biogás).
 *   **Siguiente paso:** Preparar expediente técnico y económico definitivo para asegurar financiamiento.
-
----
-
-## INSTRUCCIÓN PARA CLAUDE:
-"Claude, este es el resumen estructurado de mis diapositivas para el evento Venezuela Innova. Por favor, lee este documento junto con el PDF adjunto. Necesito que actúes como un evaluador técnico del Mincyt y me ayudes a preparar el Pitch y el Dossier. Dime qué datos técnicos me faltan y cómo puedo demostrar un MVP funcional con tecnología local o de fácil importación para Venezuela."

@@ -1,0 +1,17 @@
+codigo_externo,nombre,sector,latitud_referencia,longitud_referencia,modalidad_tentativa,entidad_id_tentativa,coord_estado,permiso_sitio,cobertura_lora,altura_util_cm
+P-01,Consultorio Popular sector 26,Figueroa,10.3831,-66.9455,comunal,11111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-02,U.E.N. Filomena Antonia Palma,Figueroa,10.4158,-66.9592,educativa,81111111-2222-4333-8444-555555555555,pendiente_correccion,pendiente,pendiente,pendiente
+P-03,I.U.J. Dr. Federico Rivero Palacios,Figueroa,10.41598,-66.95993,educativa,91111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-04,Cancha de Figueroa,Figueroa,10.3815,-66.9482,comunal,11111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-05,Bulevar de Las Minas,Las Minas,10.3744,-66.9709,comunal,21111111-2222-4333-8444-555555555555,pendiente_correccion,pendiente,pendiente,pendiente
+P-06,C.C. Galeria Las Americas,Las Minas,10.37437,-66.97107,empresarial,51111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-07,Parque de bolsillo Recta Las Minas,Las Minas,10.3710375,-66.97967188,comunal,21111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-08,E.B.D.N. Los Salias,Las Minas,10.3768,-66.9495,educativa,a1111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-09,C.C. La Morita,La Morita,10.36909,-66.96088,empresarial,61111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-10,Plaza La Morita,La Morita,10.36922,-66.96041,comunal,31111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-11,Parque infantil La Morita,La Morita,10.3694,-66.95825,comunal,31111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-12,Colegio Mater Dei,La Morita,10.3702,-66.9582,educativa,b1111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-13,C.C. El Faro,El Faro,10.3792,-66.9423,empresarial,71111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-14,Multicentro Empresarial Aduan,El Faro,10.3795,-66.9420,empresarial,71111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-15,Redoma de Rosalito,El Faro,10.37458,-66.95375,comunal,41111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
+P-16,Parque Las Charotas,El Faro,10.3805,-66.9412,comunal,41111111-2222-4333-8444-555555555555,pendiente_por_validar,pendiente,pendiente,pendiente
