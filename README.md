@@ -9,9 +9,10 @@ Proyecto postulado a **Innova Ciudad** (ciudades inteligentes) de la plataforma 
 | Carpeta | Qué contiene |
 | --- | --- |
 | `demo/index.html` | Aplicación web de demostración (HTML, CSS y JavaScript en un solo archivo): mapa de los 16 puntos, ruta de recolección, ruta al contenedor más cercano, escaneo de QR, entrega con fotos, tokens y canje. |
-| `docs/` | Ficha técnica (Word), documento del proyecto (PDF) y presupuesto de prototipos (PDF). |
+| `docs/` | Archivos de documentación, imágenes y originales del proyecto. |
+| `docs/referencia/` | Markdown de referencia y guías. Esta carpeta concentra la documentación editable estable. |
+| `docs/pdf/` | Versiones PDF originales de los documentos del proyecto. |
 | `docs/imagenes/` | Esquema del contenedor inteligente y esquema conceptual de la compactadora. |
-| `docs/fuentes/` | Anteproyecto y resumen de diapositivas originales. |
 
 ## Ver la demo
 
