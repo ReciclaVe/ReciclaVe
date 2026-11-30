@@ -1,20 +1,107 @@
 "use strict";
 
 module.exports = function createRouteHandlers(context) {
-  const { database, sendJson, readJson, timestampNow, auditAction, ROLE_UNAUTHORIZED } = context;
+  const { database, sendJson, readJson, createUuid, timestampNow, auditAction, ROLE_UNAUTHORIZED } = context;
 
-  function listRoutes(request, response, user, url) {
+  async function createRoute(request, response, user) {
+    if (user.rol !== "administrador") {
+      sendJson(response, 403, { error: ROLE_UNAUTHORIZED });
+      return;
+    }
+
+    const body = await readJson(request);
+    if (!body || !Array.isArray(body.puntos) || body.puntos.length === 0) {
+      sendJson(response, 400, { error: "Se requiere al menos un punto en la ruta" });
+      return;
+    }
+
+    const driver = await resolveDriver(body.chofer_id);
+    if (!driver) {
+      sendJson(response, 404, { error: "Chofer operador no encontrado" });
+      return;
+    }
+
+    const points = await loadRoutePoints(body.puntos);
+    if (points.length === 0) {
+      sendJson(response, 404, { error: "Ningun punto valido encontrado" });
+      return;
+    }
+
+    const id = createUuid();
+    const today = (body.fecha || timestampNow()).slice(0, 10);
+    const distanceKm = Number(body.distancia_estimada_km) || 0;
+    const orderedNames = points.map((p) => p.nombre);
+    const serializedPoints = points.map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      sector: p.sector,
+      entidad_id: p.entidad_id,
+      latitud: p.latitud,
+      longitud: p.longitud,
+      ocupacion_pct: p.ocupacion_pct,
+    }));
+
+    await database.run(`
+      INSERT INTO rutas(id, fecha, puntos, orden_ruta, distancia_estimada_km, chofer_id, estado, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)
+    `, [
+      id,
+      today,
+      JSON.stringify(serializedPoints),
+      JSON.stringify(orderedNames),
+      distanceKm,
+      driver.id,
+      timestampNow(),
+    ]);
+
+    await auditAction({
+      actorId: user.sub,
+      role: user.rol,
+      action: "ruta_creada",
+      target: id,
+      payload: { chofer_id: driver.id, total_paradas: points.length },
+    });
+
+    const created = await database.get("SELECT * FROM rutas WHERE id = ?", [id]);
+    sendJson(response, 201, await routeToResponse(created));
+  }
+
+  async function resolveDriver(driverId) {
+    if (driverId) {
+      return database.get(
+        "SELECT id FROM usuarios WHERE id = ? AND rol = 'chofer_operador'",
+        [driverId],
+      );
+    }
+
+    return database.get(
+      "SELECT id FROM usuarios WHERE rol = 'chofer_operador' AND estado = 'activo' LIMIT 1",
+    );
+  }
+
+  async function loadRoutePoints(pointIds) {
+    const loaded = [];
+    for (const pid of pointIds) {
+      const point = await database.get("SELECT * FROM puntos WHERE id = ?", [pid]);
+      if (point) loaded.push(point);
+    }
+    return loaded;
+  }
+
+  async function listRoutes(request, response, user, url) {
     if (user.rol !== "administrador" &&
-        user.rol !== "chofer_operador") {
+        user.rol !== "chofer_operador" &&
+        user.rol !== "planta") {
       sendJson(response, 403, { error: ROLE_UNAUTHORIZED });
       return;
     }
 
     const filters = buildRouteFilters(url, user);
-    const routes = database.prepare(filters.query).all(...filters.parameters);
+    const routes = await database.all(filters.query, filters.parameters);
+    const formatted = await Promise.all(routes.map(routeToResponse));
 
     sendJson(response, 200, {
-      rutas: routes.map(routeToResponse),
+      rutas: formatted,
     });
   }
 
@@ -42,16 +129,10 @@ module.exports = function createRouteHandlers(context) {
     return { query, parameters };
   }
 
-  function routeToResponse(route) {
+  async function routeToResponse(route) {
     const points = JSON.parse(route.puntos);
     const orderedNames = JSON.parse(route.orden_ruta);
-    const stops = orderedNames.map((name, index) => ({
-      secuencia: index + 1,
-      tipo: "punto",
-      punto_id: points[index]?.id,
-      nombre: name,
-      ocupacion_pct: points[index]?.ocupacion_pct,
-    }));
+    const stops = await Promise.all(orderedNames.map((name, index) => buildStop(name, points[index], index)));
 
     return {
       id: route.id,
@@ -80,10 +161,35 @@ module.exports = function createRouteHandlers(context) {
     };
   }
 
+  async function buildStop(name, ref = {}, index) {
+    const livePoint = ref.id
+      ? await database.get(`
+          SELECT p.latitud, p.longitud, p.sector, p.entidad_id, p.ocupacion_pct, e.nombre AS entidad_nombre
+          FROM puntos p
+          LEFT JOIN entidades e ON e.id = p.entidad_id
+          WHERE p.id = ?
+        `, [ref.id])
+      : null;
+
+    return {
+      secuencia: index + 1,
+      tipo: "punto",
+      punto_id: ref.id,
+      nombre: name,
+      sector: livePoint?.sector ?? ref.sector ?? null,
+      entidad_id: livePoint?.entidad_id ?? ref.entidad_id ?? null,
+      entidad_nombre: livePoint?.entidad_nombre ?? null,
+      latitud: livePoint?.latitud ?? ref.latitud ?? null,
+      longitud: livePoint?.longitud ?? ref.longitud ?? null,
+      ocupacion_pct: livePoint?.ocupacion_pct ?? ref.ocupacion_pct ?? 0,
+    };
+  }
+
   async function updateRouteStatus(request, response, user, routeId) {
-    const route = database.prepare(
+    const route = await database.get(
       "SELECT * FROM rutas WHERE id = ?",
-    ).get(routeId);
+      [routeId],
+    );
 
     if (!route) {
       sendJson(response, 404, { error: "Ruta no encontrada" });
@@ -118,13 +224,13 @@ module.exports = function createRouteHandlers(context) {
     }
 
     const updatedAt = timestampNow();
-    database.prepare(`
+    await database.run(`
       UPDATE rutas
       SET estado = ?, observacion = ?, updated_at = ?
       WHERE id = ?
-    `).run(body.estado, body.observacion || null, updatedAt, routeId);
+    `, [body.estado, body.observacion || null, updatedAt, routeId]);
 
-    auditAction({
+    await auditAction({
       actorId: user.sub,
       role: user.rol,
       action: "ruta_estado",
@@ -187,6 +293,7 @@ module.exports = function createRouteHandlers(context) {
   }
 
   return {
+    createRoute,
     listRoutes,
     updateRouteStatus,
   };

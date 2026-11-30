@@ -29,11 +29,11 @@ Convertir la propuesta y la demo actual en un MVP medible, seguro y defendible p
 
 ### 3. Construir y medir el prototipo del contenedor
 
-- [ ] Cerrar el diseño eléctrico y mecánico: sensor de nivel, báscula/celda de carga y capacidad adecuada, controlador, LoRa, batería, carga solar y protección ambiental.
+- [ ] Cerrar el diseño eléctrico y mecánico: sensor de nivel, báscula/celda de carga y capacidad adecuada, ESP32-S3 con Wi-Fi, batería, carga solar y protección ambiental.
 - [ ] Verificar disponibilidad local, sustitutos, hojas técnicas, costos puestos en Venezuela y requisitos de montaje.
 - [ ] Definir un protocolo de calibración y comparación con mediciones manuales antes de probarlo.
 - [ ] Probar nivel y pesaje en distintas condiciones de llenado/material; registrar error, fallas, humedad, autonomía y mantenimiento.
-- [ ] Medir cobertura y entrega de mensajes LoRa en las ubicaciones reales.
+- [ ] Medir cobertura Wi-Fi y entrega de telemetría desde el ESP32-S3 hasta la API en las ubicaciones reales.
 - [ ] Ejecutar y documentar la prueba de campo de al menos 7 días propuesta en el dossier; fijar criterios de aceptación antes de iniciar.
 
 **Salida:** prototipo funcional, esquema/BOM final, datos brutos y reporte de pruebas reproducible.

@@ -1,6 +1,6 @@
 # Sistema informático: arquitectura, tokens y reglas de negocio
 
-> **Fecha:** 28 nov 2026
+> **Fecha:** 29 nov 2026
 > **Autor:** @J. Chávez
 > **Versión:** v3 — Arquitectura por fases (Prototipo institucional y Lanzamiento completo)
 
@@ -29,9 +29,9 @@ La tecnología de las capas 3 y 4 constituye una propuesta de referencia sujeta 
 
 | Capa | Componentes | Estado |
 |---|---|---|
-| **1. Nodo en el contenedor** | ESP32-S3, sensor ultrasónico impermeable (`JSN-SR04`), celda de carga de 10 kg con `HX711`, sensor de temperatura y de tapa (previstos), módulo LoRa `SX1262`, batería Li-ion 18650 con `TP4056` y panel solar de 5 V y 200 mA | Diseñado (presupuesto v2) |
-| **2. Comunicación** | LoRaWAN hacia una puerta de enlace (banda por verificar con Conatel); respaldo por WiFi o GSM | Diseño |
-| **3. Servidor de red y datos** | ChirpStack, MQTT y base de datos; funcionamiento sin internet con UPS. En piloto recibe retiros/pesajes, valida punto y entidad beneficiaria (comuna, empresa o institución educativa), calcula tokens y registra movimientos | Requerido para piloto; en demo se simula |
+| **1. Nodo en el contenedor** | ESP32-S3 con Wi-Fi integrado, sensor ultrasónico impermeable (`JSN-SR04`), celda de carga de 10 kg con `HX711`, sensores de temperatura y tapa (previstos), batería Li-ion 18650 con `TP4056` y panel solar de 5 V y 200 mA | Diseño del prototipo; sin mediciones |
+| **2. Comunicación** | El ESP32-S3 envía telemetría por Wi-Fi directamente a la API HTTP; no se usa LoRa ni gateway dedicado | Decisión del prototipo; transporte y cobertura por validar |
+| **3. Servidor de red y datos** | API HTTP y base de datos del piloto; el endpoint de lecturas existe y persiste las lecturas autenticadas. Falta integrar el transporte Wi-Fi y definir autenticación para el dispositivo | API piloto implementada; integración IoT pendiente |
 | **4. Plataforma** | Propuesta: Node-RED y Grafana para el MVP; el piloto requiere un servicio mínimo para pesajes y saldos institucionales, seguido de backend propio con autenticación | Propuesto / mínimo requerido para piloto |
 | **5. Aplicaciones web** | **Prototipo/piloto:** representante institucional (jefe comunal, enlace empresarial o autoridad educativa), administrador y chofer. **Lanzamiento completo:** se incorpora el portal/billetera individual del ciudadano con QR | Demo implementada (alcance piloto) |
 
@@ -226,7 +226,7 @@ La columna **Origen** indica quién decidió el cambio según la conversación; 
 | Demo: economía | Pestaña de calculadora | Eliminada | Equipo |
 | Demo: identificación | Campo manual de cédula | Solo escaneo de QR (diferido a lanzamiento completo) | Equipo |
 | Demo: entrega/retiro | Sin evidencia | Foto de báscula y de material obligatorias | Equipo |
-| Hardware | ESP32, LoRaWAN y panel de 6 V | ESP32-S3, SX1262, celda de carga con HX711, panel de 5 V y 200 mA | Presupuesto v2 |
+| Hardware | ESP32, LoRaWAN y panel de 6 V | ESP32-S3 con Wi-Fi integrado, celda de carga con HX711, panel de 5 V y 200 mA | Diseño vigente del prototipo |
 | Compactadora | Solo agua de red | Agua de red, más modelo circular y automatizado o semiautomatizado | Equipo |
 | Puntos | Coordenadas simuladas | Coordenadas de referencia y Plus Codes | Equipo |
 | Modalidades por fase | Solo ciudadano individual | **Prototipo:** Comunal, Empresarial y Educativo. **Lanzamiento completo:** se incorpora Individual con QR | Equipo |
@@ -253,7 +253,7 @@ La columna **Origen** indica quién decidió el cambio según la conversación; 
 - Esquema de QR firmado e identidad digital para la activación de la modalidad individual en el lanzamiento completo.
 - Vencimiento de tokens y custodia del fondo de respaldo por modalidad.
 - Base legal del token y convenios con alcaldías, empresas de servicios e instituciones educativas.
-- Formato de mensajes y frecuencia del nodo; banda LoRaWAN (verificación Conatel).
+- Formato de mensajes, frecuencia del nodo, cobertura Wi-Fi y autenticación para el envío a la API.
 - Qué datos son reales y cuáles simulados en la presentación.
 
 ---

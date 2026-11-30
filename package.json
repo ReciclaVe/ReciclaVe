@@ -25,5 +25,8 @@
     "*.{js,jsx,ts,tsx}": [
       "eslint --fix --max-warnings=0"
     ]
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

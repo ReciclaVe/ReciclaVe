@@ -3,37 +3,37 @@
 module.exports = function createLedgerService(context) {
   const { database, timestampNow } = context;
 
-  function monthUsage(entityId) {
+  async function monthUsage(entityId) {
     const monthPrefix = new Date().toISOString().slice(0, 7);
-    const emissionRow = database.prepare(`
+    const emissionRow = await database.get(`
       SELECT COALESCE(SUM(cantidad_entera), 0) AS total
       FROM movimientos
       WHERE titular_id = ?
         AND tipo = 'emision'
         AND substr(timestamp, 1, 7) = ?
-    `).get(entityId, monthPrefix);
-    const redemptionRow = database.prepare(`
+    `, [entityId, monthPrefix]);
+    const redemptionRow = await database.get(`
       SELECT COALESCE(SUM(cantidad_entera), 0) AS total
       FROM movimientos
       WHERE titular_id = ?
         AND tipo = 'canje'
         AND substr(timestamp, 1, 7) = ?
-    `).get(entityId, monthPrefix);
+    `, [entityId, monthPrefix]);
 
     return {
-      emision: Number(emissionRow.total),
-      canje: Number(redemptionRow.total),
+      emision: Number(emissionRow?.total || 0),
+      canje: Number(redemptionRow?.total || 0),
     };
   }
 
-  function balance(entityId) {
-    const movements = database.prepare(`
+  async function balance(entityId) {
+    const movements = await database.all(`
       SELECT tipo, cantidad_entera
       FROM movimientos
       WHERE titular_tipo = 'entidad'
         AND titular_id = ?
       ORDER BY timestamp, id
-    `).all(entityId);
+    `, [entityId]);
 
     let total = 0;
 
@@ -48,19 +48,16 @@ module.exports = function createLedgerService(context) {
   }
 
   function applyMovementToBalance(currentBalance, movement) {
-    if (movement.tipo === "emision") {
-      return currentBalance + movement.cantidad_entera;
+    const amount = Number(movement.cantidad_entera);
+    if (movement.tipo === "emision" || movement.tipo === "reverso_canje") {
+      return currentBalance + amount;
     }
 
-    if (movement.tipo === "reverso_canje") {
-      return currentBalance + movement.cantidad_entera;
-    }
-
-    return currentBalance - movement.cantidad_entera;
+    return currentBalance - amount;
   }
 
-  function auditAction({ actorId, role, action, target, payload }) {
-    database.prepare(`
+  async function auditAction({ actorId, role, action, target, payload }) {
+    await database.run(`
       INSERT INTO auditoria(
         actor_id,
         rol,
@@ -70,29 +67,21 @@ module.exports = function createLedgerService(context) {
         timestamp
       )
       VALUES (?, ?, ?, ?, ?, ?)
-    `).run(
+    `, [
       actorId,
       role,
       action,
       target || null,
       JSON.stringify(payload || {}),
       timestampNow(),
-    );
+    ]);
   }
 
-  function runTransaction(operation) {
-    database.exec("BEGIN IMMEDIATE");
-
-    try {
-      operation();
-      database.exec("COMMIT");
-    } catch (error) {
-      database.exec("ROLLBACK");
-      throw error;
-    }
+  async function runTransaction(operation) {
+    return database.transaction(operation);
   }
 
-  function insertMovement({
+  async function insertMovement({
     id,
     entityId,
     type,
@@ -102,7 +91,7 @@ module.exports = function createLedgerService(context) {
     resultingBalance,
     timestamp,
   }) {
-    database.prepare(`
+    await database.run(`
       INSERT INTO movimientos(
         id,
         titular_tipo,
@@ -115,7 +104,7 @@ module.exports = function createLedgerService(context) {
         timestamp
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
+    `, [
       id,
       "entidad",
       entityId,
@@ -125,7 +114,7 @@ module.exports = function createLedgerService(context) {
       referenceId,
       resultingBalance,
       timestamp,
-    );
+    ]);
   }
 
   return {

@@ -3,6 +3,27 @@
 module.exports = function createEconomyHandlers(context) {
   const { database, sendJson, readJson, balance, createUuid, timestampNow, auditAction, runTransaction, insertMovement, ECONOMIC_RULES, ECONOMIC_CATALOGS } = context;
 
+  async function listRates(request, response, user) {
+    if (user.is_device) {
+      sendJson(response, 403, { error: "Dispositivo IoT no autorizado" });
+      return;
+    }
+
+    const rates = await database.all(`
+      SELECT id, material, tasa_por_10kg, vigente_desde, vigente_hasta
+      FROM tasas
+      ORDER BY tasa_por_10kg DESC
+    `);
+
+    sendJson(response, 200, {
+      tasas: rates,
+      reglas_resumen: {
+        token_usd: ECONOMIC_RULES.token_usd,
+        audit_retiro_every: ECONOMIC_RULES.audit?.retiro_every || 10,
+      },
+    });
+  }
+
   function getEconomyConfiguration(request, response, user) {
     if (user.rol !== "administrador") {
       sendJson(response, 403, {
@@ -35,9 +56,10 @@ module.exports = function createEconomyHandlers(context) {
       return;
     }
 
-    const original = database.prepare(
+    const original = await database.get(
       "SELECT * FROM movimientos WHERE id = ?",
-    ).get(body.movimiento_id);
+      [body.movimiento_id],
+    );
 
     if (!original) {
       sendJson(response, 404, {
@@ -46,7 +68,7 @@ module.exports = function createEconomyHandlers(context) {
       return;
     }
 
-    const repeated = findRepeatedReversal(body.movimiento_id);
+    const repeated = await findRepeatedReversal(body.movimiento_id);
     if (repeated) {
       sendJson(response, 200, {
         idempotente_repetido: true,
@@ -55,7 +77,7 @@ module.exports = function createEconomyHandlers(context) {
       return;
     }
 
-    const currentBalance = balance(original.titular_id);
+    const currentBalance = await balance(original.titular_id);
     if (currentBalance === null) {
       sendJson(response, 409, { error: "Saldo actual invalido" });
       return;
@@ -80,8 +102,8 @@ module.exports = function createEconomyHandlers(context) {
     });
     const reversalId = createUuid();
 
-    runTransaction(() => {
-      insertMovement({
+    await runTransaction(async () => {
+      await insertMovement({
         id: reversalId,
         entityId: original.titular_id,
         type: reversalType,
@@ -93,7 +115,7 @@ module.exports = function createEconomyHandlers(context) {
       });
     });
 
-    auditAction({
+    await auditAction({
       actorId: user.sub,
       role: user.rol,
       action: reversalType,
@@ -114,13 +136,13 @@ module.exports = function createEconomyHandlers(context) {
     });
   }
 
-  function findRepeatedReversal(movementId) {
-    return database.prepare(`
+  async function findRepeatedReversal(movementId) {
+    return database.get(`
       SELECT id
       FROM movimientos
       WHERE referencia_tipo = 'reverso'
         AND referencia_id = ?
-    `).get(movementId);
+    `, [movementId]);
   }
 
   function getReversalType(originalType) {
@@ -148,6 +170,7 @@ module.exports = function createEconomyHandlers(context) {
 
   return {
     getEconomyConfiguration,
+    listRates,
     reversal,
   };
 };

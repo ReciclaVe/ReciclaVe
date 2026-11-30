@@ -71,7 +71,61 @@ module.exports = function createAuthHandlers(context) {
     }
   }
 
-  function authenticateRequest(request) {
+  function hashDeviceToken(token) {
+    return crypto.createHash("sha256").update(token).digest("hex");
+  }
+
+  function extractDeviceToken(request) {
+    const headerToken = request.headers["x-device-token"];
+    if (typeof headerToken === "string" && headerToken.trim()) {
+      return headerToken.trim();
+    }
+
+    const authorization = request.headers.authorization || "";
+    if (authorization.startsWith("Bearer rcv_dev_")) {
+      return authorization.slice(7).trim();
+    }
+
+    return null;
+  }
+
+  async function authenticateDeviceToken(token) {
+    const tokenHash = hashDeviceToken(token);
+    const device = await database.get(`
+      SELECT id, nodo_id, punto_id, token_hash, estado
+      FROM dispositivos_iot
+      WHERE token_hash = ?
+    `, [tokenHash]);
+
+    if (!device || device.estado !== "activo") {
+      return null;
+    }
+
+    const matches = crypto.timingSafeEqual(
+      Buffer.from(tokenHash, "hex"),
+      Buffer.from(device.token_hash, "hex"),
+    );
+
+    if (!matches) {
+      return null;
+    }
+
+    return {
+      sub: device.id,
+      rol: "dispositivo_iot",
+      nodo_id: device.nodo_id,
+      punto_id: device.punto_id,
+      entidad_id: null,
+      is_device: true,
+    };
+  }
+
+  async function authenticateRequest(request) {
+    const deviceToken = extractDeviceToken(request);
+    if (deviceToken) {
+      return authenticateDeviceToken(deviceToken);
+    }
+
     const authorization = request.headers.authorization || "";
 
     if (!authorization.startsWith("Bearer ")) {
@@ -82,15 +136,57 @@ module.exports = function createAuthHandlers(context) {
   }
 
   function mayAccessEntity(user, entityId) {
-    if (!user) {
+    if (!user || user.is_device) {
       return false;
     }
 
-    if (user.rol === "administrador" || user.rol === "chofer_operador") {
+    if (user.rol === "administrador" ||
+        user.rol === "chofer_operador" ||
+        user.rol === "planta") {
       return true;
     }
 
     return Boolean(user.entidad_id && user.entidad_id === entityId);
+  }
+
+  function buildUserProfile(user, entity) {
+    return {
+      id: user.id,
+      username: user.username,
+      nombre_visible: user.nombre_visible,
+      rol: user.rol,
+      entidad_id: user.entidad_id || null,
+      entidad_nombre: entity?.nombre || null,
+      entidad_tipo: entity?.tipo || null,
+      entidad_sector: entity?.sector_ubicacion || null,
+      fase_sistema: SYSTEM_PHASE,
+    };
+  }
+
+  async function getCurrentSession(request, response, user) {
+    if (user.is_device) {
+      sendJson(response, 403, {
+        error: "Dispositivo IoT no tiene sesion de usuario",
+      });
+      return;
+    }
+
+    const record = await database.get(`
+      SELECT id, username, nombre_visible, rol, entidad_id, estado
+      FROM usuarios
+      WHERE id = ?
+    `, [user.sub]);
+
+    if (!record || record.estado !== "activo") {
+      sendJson(response, 401, { error: "Sesion invalida o usuario suspendido" });
+      return;
+    }
+
+    const entity = await findUserEntity(record);
+    sendJson(response, 200, {
+      usuario: buildUserProfile(record, entity),
+      exp: user.exp || null,
+    });
   }
 
   async function login(request, response) {
@@ -103,11 +199,11 @@ module.exports = function createAuthHandlers(context) {
       return;
     }
 
-    const user = database.prepare(`
+    const user = await database.get(`
       SELECT *
       FROM usuarios
       WHERE username = ?
-    `).get(body.username);
+    `, [body.username]);
 
     if (!user || !verifyPassword(body.password, user.password_hash)) {
       sendJson(response, 401, { error: "Credenciales invalidas" });
@@ -126,34 +222,27 @@ module.exports = function createAuthHandlers(context) {
       return;
     }
 
-    const entity = findUserEntity(user);
+    const entity = await findUserEntity(user);
     const payload = createUserJwtPayload(user);
 
     sendJson(response, 200, {
       access_token: signJwt(payload),
       token_type: "Bearer",
       expires_in: 28800,
-      usuario: {
-        id: user.id,
-        nombre_visible: user.nombre_visible,
-        rol: user.rol,
-        entidad_id: user.entidad_id || null,
-        entidad_tipo: entity?.tipo || null,
-        fase_sistema: SYSTEM_PHASE,
-      },
+      usuario: buildUserProfile(user, entity),
     });
   }
 
-  function findUserEntity(user) {
+  async function findUserEntity(user) {
     if (!user.entidad_id) {
       return null;
     }
 
-    return database.prepare(`
-      SELECT tipo
+    return database.get(`
+      SELECT nombre, tipo, sector_ubicacion
       FROM entidades
       WHERE id = ?
-    `).get(user.entidad_id);
+    `, [user.entidad_id]);
   }
 
   function createUserJwtPayload(user) {
@@ -167,6 +256,8 @@ module.exports = function createAuthHandlers(context) {
 
   return {
     authenticateRequest,
+    getCurrentSession,
+    hashDeviceToken,
     login,
     mayAccessEntity,
   };

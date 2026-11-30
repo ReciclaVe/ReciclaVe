@@ -4,7 +4,8 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { DatabaseSync } = require("node:sqlite");
+const { createDatabase } = require("./db");
+const { runSeed } = require("./seed");
 const createAuthHandlers = require("./handlers/auth");
 const createLedgerService = require("./handlers/ledger");
 const createPointHandlers = require("./handlers/points");
@@ -13,26 +14,32 @@ const createRouteHandlers = require("./handlers/routes");
 const createRedemptionHandlers = require("./handlers/redemptions");
 const createReadingHandlers = require("./handlers/readings");
 const createEconomyHandlers = require("./handlers/economy");
+const createDeviceHandlers = require("./handlers/devices");
 
 const PORT = Number(process.env.PORT || 3001);
+const DEFAULT_JWT_SECRET = "reciclave-demo-change-in-production";
 const JWT_SECRET =
   process.env.RECICLAVE_JWT_SECRET ||
-  "reciclave-demo-change-in-production";
+  DEFAULT_JWT_SECRET;
+if (
+  process.env.NODE_ENV === "production" &&
+  (JWT_SECRET === DEFAULT_JWT_SECRET || JWT_SECRET.length < 32)
+) {
+  throw new Error(
+    "RECICLAVE_JWT_SECRET must be set to at least 32 characters in production",
+  );
+}
 const SYSTEM_PHASE = process.env.RECICLAVE_PHASE || "piloto";
 const ECONOMIC_RULES = loadJson("economia/rules.json");
 const ECONOMIC_CATALOGS = loadJson("economia/catalogs.json");
-const dataDirectory = path.join(__dirname, "..", "data");
+const indexHtmlPath = path.join(__dirname, "..", "index.html");
 const ACCESS_DENIED_ENTITY = "Acceso restringido a otra entidad";
 const ENTITY_NOT_FOUND = "Entidad no encontrada";
 const ROLE_UNAUTHORIZED = "Rol no autorizado";
 const IOT_RANGE_ERROR = "Trama IoT fuera de rango";
 const SQL_ENTITY_BY_ID = "SELECT * FROM entidades WHERE id = ?";
 
-fs.mkdirSync(dataDirectory, { recursive: true });
-
-const database = new DatabaseSync(
-  path.join(dataDirectory, "reciclave.sqlite"),
-);
+const database = createDatabase();
 
 function loadJson(relativePath) {
   const absolutePath = path.join(__dirname, "..", relativePath);
@@ -55,10 +62,25 @@ function sendJson(response, status, body) {
     "Content-Length": Buffer.byteLength(payload),
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,X-Device-Token",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
   });
   response.end(payload);
+}
+
+function sendIndexHtml(response) {
+  if (!fs.existsSync(indexHtmlPath)) {
+    sendJson(response, 404, { error: "Interfaz no encontrada" });
+    return;
+  }
+
+  const html = fs.readFileSync(indexHtmlPath, "utf8");
+  response.writeHead(200, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": Buffer.byteLength(html),
+    "Cache-Control": "no-store",
+  });
+  response.end(html);
 }
 
 async function readJson(request) {
@@ -105,16 +127,23 @@ const handlerContext = {
 const {
   login,
   authenticateRequest,
+  getCurrentSession,
   listPoints,
   getEntityState,
   listEntityMovements,
   registerPickup,
+  createRoute,
   listRoutes,
   updateRouteStatus,
+  listEntityRedemptions,
   requestRedemption,
   ingestReading,
   getEconomyConfiguration,
+  listRates,
   reversal,
+  listDevices,
+  registerDevice,
+  updateDeviceStatus,
 } = {
   ...authHandlers,
   ...createPointHandlers(handlerContext),
@@ -123,41 +152,116 @@ const {
   ...createRedemptionHandlers(handlerContext),
   ...createReadingHandlers(handlerContext),
   ...createEconomyHandlers(handlerContext),
+  ...createDeviceHandlers(handlerContext),
 };
+
+function isDeviceAllowedRoute(request, url) {
+  return request.method === "POST" && url.pathname === "/api/lecturas";
+}
+
+async function handlePublicRoute(request, response, url) {
+  if (request.method === "GET" &&
+      (url.pathname === "/" || url.pathname === "/index.html")) {
+    sendIndexHtml(response);
+    return true;
+  }
+
+  if (request.method === "GET" && url.pathname === "/api/health") {
+    sendJson(response, 200, {
+      ok: true,
+      driver: database.driver,
+      phase: SYSTEM_PHASE,
+    });
+    return true;
+  }
+
+  if (url.pathname === "/api/auth/login" && request.method === "POST") {
+    await login(request, response);
+    return true;
+  }
+
+  return false;
+}
 
 function createServer() {
   return http.createServer(async (request, response) => {
-    if (request.method === "OPTIONS") {
-      sendJson(response, 204, {});
-      return;
-    }
+    try {
+      if (request.method === "OPTIONS") {
+        sendJson(response, 204, {});
+        return;
+      }
 
-    const url = new URL(request.url, "http://localhost");
+      const url = new URL(request.url, "http://localhost");
+      if (await handlePublicRoute(request, response, url)) {
+        return;
+      }
 
-    if (url.pathname === "/api/auth/login" &&
-        request.method === "POST") {
-      await login(request, response);
-      return;
-    }
+      const user = await authenticateRequest(request);
+      if (!user) {
+        sendJson(response, 401, {
+          error: "Token ausente, expirado o invalido",
+        });
+        return;
+      }
 
-    const user = authenticateRequest(request);
-    if (!user) {
-      sendJson(response, 401, {
-        error: "Token ausente, expirado o invalido",
+      if (user.is_device && !isDeviceAllowedRoute(request, url)) {
+        sendJson(response, 403, {
+          error: "Dispositivo IoT solo autorizado para POST /api/lecturas",
+        });
+        return;
+      }
+
+      await routeAuthenticatedRequest({
+        request,
+        response,
+        user,
+        url,
       });
-      return;
+    } catch (error) {
+      console.error("Error procesando solicitud:", error);
+      if (!response.headersSent) {
+        sendJson(response, 500, { error: "Error interno del servidor" });
+      }
     }
-
-    await routeAuthenticatedRequest({
-      request,
-      response,
-      user,
-      url,
-    });
   });
 }
 
 const AUTHENTICATED_ROUTES = [
+  {
+    method: "GET",
+    pattern: /^\/api\/auth\/me$/,
+    handler: ({ request, response, user }) =>
+      getCurrentSession(request, response, user),
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/tasas$/,
+    handler: ({ request, response, user }) =>
+      listRates(request, response, user),
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/dispositivos-iot$/,
+    handler: ({ request, response, user }) =>
+      listDevices(request, response, user),
+  },
+  {
+    method: "POST",
+    pattern: /^\/api\/dispositivos-iot$/,
+    handler: ({ request, response, user }) =>
+      registerDevice(request, response, user),
+  },
+  {
+    method: "PATCH",
+    pattern: /^\/api\/dispositivos-iot\/([^/]+)\/estado$/,
+    handler: ({ request, response, user }, match) =>
+      updateDeviceStatus(
+        request,
+        response,
+        user,
+        decodeURIComponent(match[1]),
+      ),
+  },
   {
     method: "GET",
     pattern: /^\/api\/puntos$/,
@@ -195,6 +299,12 @@ const AUTHENTICATED_ROUTES = [
       registerPickup(request, response, user),
   },
   {
+    method: "POST",
+    pattern: /^\/api\/rutas$/,
+    handler: ({ request, response, user }) =>
+      createRoute(request, response, user),
+  },
+  {
     method: "GET",
     pattern: /^\/api\/rutas$/,
     handler: ({ request, response, user, url }) =>
@@ -205,6 +315,17 @@ const AUTHENTICATED_ROUTES = [
     pattern: /^\/api\/rutas\/([^/]+)\/estado$/,
     handler: ({ request, response, user }, match) =>
       updateRouteStatus(
+        request,
+        response,
+        user,
+        decodeURIComponent(match[1]),
+      ),
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/entidades\/([^/]+)\/canjes$/,
+    handler: ({ request, response, user }, match) =>
+      listEntityRedemptions(
         request,
         response,
         user,
@@ -264,16 +385,31 @@ async function routeAuthenticatedRequest(context) {
   });
 }
 
-if (require.main === module) {
-  if (!fs.existsSync(path.join(dataDirectory, "reciclave.sqlite"))) {
-    require("./seed");
+async function bootstrapDatabase() {
+  await database.ensureSchema();
+  if (process.env.RECICLAVE_AUTO_SEED === "false") {
+    return;
   }
 
-  createServer().listen(PORT, "0.0.0.0", () => {
-    process.stdout.write(
-      `ReciclaVe I2 escuchando en http://0.0.0.0:${PORT} (${SYSTEM_PHASE})\n`,
-    );
-  });
+  const row = await database.get("SELECT COUNT(*) AS total FROM usuarios");
+  if (Number(row?.total || 0) === 0) {
+    await runSeed({ db: database, reset: false });
+  }
+}
+
+if (require.main === module) {
+  bootstrapDatabase()
+    .then(() => {
+      createServer().listen(PORT, "0.0.0.0", () => {
+        process.stdout.write(
+          `ReciclaVe I2 escuchando en http://0.0.0.0:${PORT} (${SYSTEM_PHASE} · ${database.driver})\n`,
+        );
+      });
+    })
+    .catch((error) => {
+      console.error("Error inicializando base de datos:", error);
+      process.exit(1);
+    });
 }
 
 module.exports = {

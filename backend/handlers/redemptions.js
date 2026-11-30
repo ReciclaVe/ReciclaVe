@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 
 module.exports = function createRedemptionHandlers(context) {
-  const { database, sendJson, readJson, mayAccessEntity, balance, monthUsage, createUuid, timestampNow, auditAction, runTransaction, insertMovement, ECONOMIC_CATALOGS, SQL_ENTITY_BY_ID, ENTITY_NOT_FOUND, ROLE_UNAUTHORIZED } = context;
+  const { database, sendJson, readJson, mayAccessEntity, balance, monthUsage, createUuid, timestampNow, auditAction, runTransaction, insertMovement, ECONOMIC_CATALOGS, SQL_ENTITY_BY_ID, ACCESS_DENIED_ENTITY, ENTITY_NOT_FOUND, ROLE_UNAUTHORIZED } = context;
 
   async function requestRedemption(request, response, user) {
     if (!isRedemptionRole(user)) {
@@ -25,7 +25,7 @@ module.exports = function createRedemptionHandlers(context) {
       return;
     }
 
-    const entity = database.prepare(SQL_ENTITY_BY_ID).get(body.entidad_id);
+    const entity = await database.get(SQL_ENTITY_BY_ID, [body.entidad_id]);
 
     if (!entity) {
       sendJson(response, 404, { error: ENTITY_NOT_FOUND });
@@ -48,19 +48,19 @@ module.exports = function createRedemptionHandlers(context) {
       return;
     }
 
-    const repeated = findRepeatedRedemption(body, entity);
+    const repeated = await findRepeatedRedemption(body, entity);
     if (repeated) {
       sendJson(response, repeated.status, repeated.body);
       return;
     }
 
-    const balanceError = validateRedemptionBalance(body, entity);
+    const balanceError = await validateRedemptionBalance(body, entity);
     if (balanceError) {
       sendJson(response, 409, { error: balanceError });
       return;
     }
 
-    const result = createRedemption(body, entity, user);
+    const result = await createRedemption(body, entity, user);
     sendJson(response, 201, result);
   }
 
@@ -104,23 +104,26 @@ module.exports = function createRedemptionHandlers(context) {
     return catalog.some((item) => item.id === itemId);
   }
 
-  function findRepeatedRedemption(body, entity) {
-    const existing = database.prepare(`
+  async function findRepeatedRedemption(body, entity) {
+    const existing = await database.get(`
       SELECT *
       FROM canjes
       WHERE clave_idempotencia = ?
-    `).get(body.clave_idempotencia);
+    `, [body.clave_idempotencia]);
 
     if (!existing) {
       return null;
     }
 
-    const movement = database.prepare(`
-      SELECT id
-      FROM movimientos
-      WHERE referencia_tipo = 'canje'
-        AND referencia_id = ?
-    `).get(existing.id);
+    const [movement, currentBalance] = await Promise.all([
+      database.get(`
+        SELECT id
+        FROM movimientos
+        WHERE referencia_tipo = 'canje'
+          AND referencia_id = ?
+      `, [existing.id]),
+      balance(entity.id),
+    ]);
 
     return {
       status: 200,
@@ -133,21 +136,21 @@ module.exports = function createRedemptionHandlers(context) {
         equivalente_usd: existing.cantidad / 100,
         clave_canje: existing.clave_canje,
         estado: existing.estado,
-        saldo_resultante: balance(entity.id),
+        saldo_resultante: currentBalance,
         movimiento_id: movement?.id || null,
         idempotente_repetido: true,
       },
     };
   }
 
-  function validateRedemptionBalance(body, entity) {
-    const currentBalance = balance(entity.id) || 0;
+  async function validateRedemptionBalance(body, entity) {
+    const currentBalance = (await balance(entity.id)) || 0;
 
     if (body.cantidad <= 0 || body.cantidad > currentBalance) {
       return "Saldo insuficiente";
     }
 
-    const usage = monthUsage(entity.id).canje;
+    const usage = (await monthUsage(entity.id)).canje;
     if (usage + body.cantidad > entity.tope_canje_mensual) {
       return "Tope mensual de canje excedido";
     }
@@ -155,15 +158,14 @@ module.exports = function createRedemptionHandlers(context) {
     return null;
   }
 
-  function createRedemption(body, entity, user) {
+  async function createRedemption(body, entity, user) {
     const id = createUuid();
     const movementId = createUuid();
     const key = `SVC-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-    const resultingBalance =
-      (balance(entity.id) || 0) - body.cantidad;
+    const resultingBalance = ((await balance(entity.id)) || 0) - body.cantidad;
 
-    runTransaction(() => {
-      database.prepare(`
+    await runTransaction(async () => {
+      await database.run(`
         INSERT INTO canjes(
           id,
           clave_idempotencia,
@@ -176,7 +178,7 @@ module.exports = function createRedemptionHandlers(context) {
           timestamp
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
+      `, [
         id,
         body.clave_idempotencia,
         entity.id,
@@ -186,9 +188,9 @@ module.exports = function createRedemptionHandlers(context) {
         key,
         "clave_emitida",
         timestampNow(),
-      );
+      ]);
 
-      insertMovement({
+      await insertMovement({
         id: movementId,
         entityId: entity.id,
         type: "canje",
@@ -200,7 +202,7 @@ module.exports = function createRedemptionHandlers(context) {
       });
     });
 
-    auditAction({
+    await auditAction({
       actorId: user.sub,
       role: user.rol,
       action: "canje_institucional",
@@ -227,7 +229,45 @@ module.exports = function createRedemptionHandlers(context) {
     };
   }
 
+  async function listEntityRedemptions(request, response, user, entityId) {
+    if (!mayAccessEntity(user, entityId)) {
+      sendJson(response, 403, { error: ACCESS_DENIED_ENTITY });
+      return;
+    }
+
+    const entity = await database.get(SQL_ENTITY_BY_ID, [entityId]);
+    if (!entity) {
+      sendJson(response, 404, { error: ENTITY_NOT_FOUND });
+      return;
+    }
+
+    const redemptions = await database.all(`
+      SELECT
+        id,
+        catalogo_item_id,
+        tipo_beneficio_servicio,
+        cantidad,
+        clave_canje,
+        estado,
+        timestamp
+      FROM canjes
+      WHERE titular_id = ?
+      ORDER BY timestamp DESC
+      LIMIT 50
+    `, [entityId]);
+
+    sendJson(response, 200, {
+      entidad_id: entityId,
+      total: redemptions.length,
+      canjes: redemptions.map((item) => ({
+        ...item,
+        equivalente_usd: item.cantidad / 100,
+      })),
+    });
+  }
+
   return {
+    listEntityRedemptions,
     requestRedemption,
   };
 };

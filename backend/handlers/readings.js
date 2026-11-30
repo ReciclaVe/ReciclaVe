@@ -3,24 +3,58 @@
 module.exports = function createReadingHandlers(context) {
   const { database, sendJson, readJson, timestampNow, auditAction, SQL_ENTITY_BY_ID, IOT_RANGE_ERROR } = context;
 
+  const ALLOWED_INGEST_ROLES = [
+    "administrador",
+    "chofer_operador",
+    "dispositivo_iot",
+  ];
+
+  function validateDeviceScope(user, body) {
+    if (!user.is_device) {
+      return null;
+    }
+
+    if (body.punto_id && body.punto_id !== user.punto_id) {
+      return "Dispositivo IoT solo puede reportar su punto asignado";
+    }
+
+    if (body.nodo_id && body.nodo_id !== user.nodo_id) {
+      return "nodo_id no coincide con el dispositivo autenticado";
+    }
+
+    return null;
+  }
+
   async function ingestReading(request, response, user) {
-    if (user.rol !== "administrador" &&
-        user.rol !== "chofer_operador") {
+    if (!ALLOWED_INGEST_ROLES.includes(user.rol)) {
       sendJson(response, 403, {
-        error: "Solo administrador o chofer puede ingresar lecturas",
+        error: "Solo administrador, chofer o dispositivo IoT puede ingresar lecturas",
       });
       return;
     }
 
     const body = await readJson(request);
-    if (!body?.punto_id) {
+    if (!body || typeof body !== "object") {
+      sendJson(response, 400, { error: "JSON invalido" });
+      return;
+    }
+
+    const scopeError = validateDeviceScope(user, body);
+    if (scopeError) {
+      sendJson(response, 403, { error: scopeError });
+      return;
+    }
+
+    const targetPointId = body.punto_id || user.punto_id;
+    if (!targetPointId) {
       sendJson(response, 400, { error: "Falta punto_id" });
       return;
     }
 
-    const point = database.prepare(
+    const point = await database.get(
       "SELECT * FROM puntos WHERE id = ?",
-    ).get(body.punto_id);
+      [targetPointId],
+    );
 
     if (!point) {
       sendJson(response, 404, { error: "Punto no encontrado" });
@@ -33,11 +67,11 @@ module.exports = function createReadingHandlers(context) {
       return;
     }
 
-    const entity = database.prepare(SQL_ENTITY_BY_ID).get(point.entidad_id);
+    const entity = await database.get(SQL_ENTITY_BY_ID, [point.entidad_id]);
     const reading = calculateReading(body, point);
 
     try {
-      insertReading({
+      await insertReading({
         body,
         point,
         entity,
@@ -45,7 +79,7 @@ module.exports = function createReadingHandlers(context) {
         user,
       });
     } catch (error) {
-      if (String(error).includes("UNIQUE")) {
+      if (database.isUniqueError(error)) {
         sendJson(response, 200, {
           punto_id: point.id,
           idempotente_repetido: true,
@@ -59,9 +93,11 @@ module.exports = function createReadingHandlers(context) {
     sendJson(response, 201, {
       punto_id: point.id,
       entidad_id: entity.id,
+      nodo_id: user.is_device ? user.nodo_id : body.nodo_id || "nodo-sin-id",
       ocupacion_pct: reading.occupancy,
       alerta_80_activa: reading.alert,
       tapa_abierta: reading.lidOpen,
+      descartada_tapa_abierta: reading.lidOpen,
     });
   }
 
@@ -111,8 +147,11 @@ module.exports = function createReadingHandlers(context) {
     return Boolean(state);
   }
 
-  function insertReading({ body, point, entity, reading, user }) {
-    database.prepare(`
+  async function insertReading({ body, point, entity, reading, user }) {
+    const nodeId = user.is_device ? user.nodo_id : body.nodo_id || "nodo-sin-id";
+    const now = timestampNow();
+
+    await database.run(`
       INSERT INTO lecturas(
         nodo_id,
         punto_id,
@@ -127,11 +166,11 @@ module.exports = function createReadingHandlers(context) {
         alerta_80_activa
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      body.nodo_id || "nodo-sin-id",
+    `, [
+      nodeId,
       point.id,
       entity.id,
-      body.timestamp || timestampNow(),
+      body.timestamp || now,
       Number(body.distancia_cm),
       reading.occupancy,
       Number(body.peso_acumulado_kg || 0),
@@ -139,20 +178,31 @@ module.exports = function createReadingHandlers(context) {
       body.temperatura_c == null ? null : Number(body.temperatura_c),
       reading.lidOpen ? 1 : 0,
       reading.alert ? 1 : 0,
-    );
+    ]);
 
-    database.prepare(`
-      UPDATE puntos
-      SET ocupacion_pct = ?
-      WHERE id = ?
-    `).run(reading.occupancy, point.id);
+    if (!reading.lidOpen) {
+      await database.run(`
+        UPDATE puntos
+        SET ocupacion_pct = ?
+        WHERE id = ?
+      `, [reading.occupancy, point.id]);
+    }
 
-    auditAction({
+    if (user.is_device) {
+      await database.run(`
+        UPDATE dispositivos_iot
+        SET ultimo_contacto = ?
+        WHERE id = ?
+      `, [now, user.sub]);
+    }
+
+    await auditAction({
       actorId: user.sub,
       role: user.rol,
       action: "lectura_contenedor",
       target: point.id,
       payload: {
+        nodo_id: nodeId,
         ocupacion_pct: reading.occupancy,
         alerta_80_activa: reading.alert,
         tapa_abierta: reading.lidOpen,

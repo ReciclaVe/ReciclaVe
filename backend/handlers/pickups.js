@@ -1,7 +1,7 @@
 "use strict";
 
 module.exports = function createPickupHandlers(context) {
-  const { database, sendJson, readJson, createUuid, timestampNow, balance, monthUsage, auditAction, runTransaction, insertMovement, SQL_ENTITY_BY_ID } = context;
+  const { database, sendJson, readJson, createUuid, timestampNow, balance, monthUsage, auditAction, runTransaction, insertMovement, SQL_ENTITY_BY_ID, ROLE_UNAUTHORIZED } = context;
 
   async function registerPickup(request, response, user) {
     if (!isPickupOperator(user)) {
@@ -21,13 +21,13 @@ module.exports = function createPickupHandlers(context) {
       return;
     }
 
-    const repeatedResult = findRepeatedPickup(body);
+    const repeatedResult = await findRepeatedPickup(body);
     if (repeatedResult) {
       sendJson(response, repeatedResult.status, repeatedResult.body);
       return;
     }
 
-    const validationError = validatePickupBody(body);
+    const validationError = await validatePickupBody(body);
     if (validationError) {
       sendJson(response, validationError.status, {
         error: validationError.message,
@@ -35,9 +35,10 @@ module.exports = function createPickupHandlers(context) {
       return;
     }
 
-    const point = database.prepare(
+    const point = await database.get(
       "SELECT * FROM puntos WHERE id = ?",
-    ).get(body.punto_id);
+      [body.punto_id],
+    );
 
     if (!point) {
       sendJson(response, 404, { error: "Punto no encontrado" });
@@ -51,7 +52,8 @@ module.exports = function createPickupHandlers(context) {
       return;
     }
 
-    const tokens = calculatePickupTokens(body);
+    const rate = await getRateByMaterial(body.material);
+    const tokens = calculatePickupTokens(body, rate);
     if (tokens === null) {
       sendJson(response, 422, {
         error: "tokens_emitidos menor a 1",
@@ -59,8 +61,8 @@ module.exports = function createPickupHandlers(context) {
       return;
     }
 
-    const entity = database.prepare(SQL_ENTITY_BY_ID).get(point.entidad_id);
-    const usage = monthUsage(entity.id);
+    const entity = await database.get(SQL_ENTITY_BY_ID, [point.entidad_id]);
+    const usage = await monthUsage(entity.id);
 
     if (usage.emision + tokens > entity.tope_emision_mensual) {
       sendJson(response, 409, {
@@ -69,7 +71,7 @@ module.exports = function createPickupHandlers(context) {
       return;
     }
 
-    const created = createPickupRecord({ body, point, entity, tokens, user });
+    const created = await createPickupRecord({ body, point, entity, rate, tokens, user });
     sendJson(response, 201, created);
   }
 
@@ -77,12 +79,12 @@ module.exports = function createPickupHandlers(context) {
     return user.rol === "chofer_operador" || user.rol === "administrador";
   }
 
-  function findRepeatedPickup(body) {
-    const existing = database.prepare(`
+  async function findRepeatedPickup(body) {
+    const existing = await database.get(`
       SELECT *
       FROM retiros
       WHERE clave_idempotencia = ?
-    `).get(body.clave_idempotencia);
+    `, [body.clave_idempotencia]);
 
     if (!existing) {
       return null;
@@ -96,12 +98,16 @@ module.exports = function createPickupHandlers(context) {
       };
     }
 
-    const movement = database.prepare(`
-      SELECT id
-      FROM movimientos
-      WHERE referencia_tipo = 'retiro_pesaje'
-        AND referencia_id = ?
-    `).get(existing.id);
+    const [movement, rate, currentBalance] = await Promise.all([
+      database.get(`
+        SELECT id
+        FROM movimientos
+        WHERE referencia_tipo = 'retiro_pesaje'
+          AND referencia_id = ?
+      `, [existing.id]),
+      getRate(existing.tasa_id),
+      balance(existing.titular_id),
+    ]);
 
     return {
       status: 200,
@@ -114,9 +120,9 @@ module.exports = function createPickupHandlers(context) {
         material: existing.material,
         peso_neto_kg: existing.peso_neto_kg,
         calidad: existing.calidad,
-        tasa_tokens_por_10kg: getRate(existing.tasa_id).tasa_por_10kg,
+        tasa_tokens_por_10kg: rate.tasa_por_10kg,
         tokens_emitidos: existing.tokens_emitidos,
-        saldo_resultante_entidad: balance(existing.titular_id),
+        saldo_resultante_entidad: currentBalance,
         tope_mensual_aplicado: false,
         seleccionado_auditoria: Boolean(existing.seleccionado_auditoria),
         estado_envio: existing.estado_envio,
@@ -125,7 +131,7 @@ module.exports = function createPickupHandlers(context) {
     };
   }
 
-  function validatePickupBody(body) {
+  async function validatePickupBody(body) {
     const validScalePhoto = body.fotos?.bascula?.object_key &&
       body.fotos?.bascula?.sha256;
     const validMaterialPhoto = body.fotos?.material?.object_key &&
@@ -150,7 +156,8 @@ module.exports = function createPickupHandlers(context) {
       };
     }
 
-    if (!getRateByMaterial(body.material)) {
+    const rate = await getRateByMaterial(body.material);
+    if (!rate) {
       return {
         status: 422,
         message: "Material no habilitado",
@@ -160,20 +167,15 @@ module.exports = function createPickupHandlers(context) {
     return null;
   }
 
-  function getRate(rateId) {
-    return database.prepare(
-      "SELECT * FROM tasas WHERE id = ?",
-    ).get(rateId);
+  async function getRate(rateId) {
+    return database.get("SELECT * FROM tasas WHERE id = ?", [rateId]);
   }
 
-  function getRateByMaterial(material) {
-    return database.prepare(
-      "SELECT * FROM tasas WHERE material = ?",
-    ).get(material);
+  async function getRateByMaterial(material) {
+    return database.get("SELECT * FROM tasas WHERE material = ?", [material]);
   }
 
-  function calculatePickupTokens(body) {
-    const rate = getRateByMaterial(body.material);
+  function calculatePickupTokens(body, rate) {
     if (!rate) {
       return null;
     }
@@ -187,19 +189,18 @@ module.exports = function createPickupHandlers(context) {
     return tokens >= 1 ? tokens : null;
   }
 
-  function createPickupRecord({ body, point, entity, tokens, user }) {
-    const auditCount = database.prepare(
-      "SELECT COUNT(*) AS total FROM retiros",
-    ).get().total + 1;
+  async function createPickupRecord({ body, point, entity, rate, tokens, user }) {
+    const countRow = await database.get("SELECT COUNT(*) AS total FROM retiros");
+    const auditCount = Number(countRow?.total || 0) + 1;
     const selectedForAudit = auditCount % 10 === 0;
     const pickupId = createUuid();
     const movementId = createUuid();
-    const currentBalance = balance(entity.id) || 0;
+    const currentBalance = (await balance(entity.id)) || 0;
     const resultingBalance = currentBalance + tokens;
     const evidence = { ...body.fotos, payload: body };
 
-    runTransaction(() => {
-      database.prepare(`
+    await runTransaction(async () => {
+      await database.run(`
         INSERT INTO retiros(
           id,
           clave_idempotencia,
@@ -218,7 +219,7 @@ module.exports = function createPickupHandlers(context) {
           secuencia_global
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(
+      `, [
         pickupId,
         body.clave_idempotencia,
         point.id,
@@ -230,13 +231,13 @@ module.exports = function createPickupHandlers(context) {
         Number(body.calidad),
         JSON.stringify(evidence),
         tokens,
-        getRateByMaterial(body.material).id,
+        rate.id,
         selectedForAudit ? "en_auditoria" : "acreditado",
         selectedForAudit ? 1 : 0,
         auditCount,
-      );
+      ]);
 
-      insertMovement({
+      await insertMovement({
         id: movementId,
         entityId: entity.id,
         type: "emision",
@@ -248,7 +249,7 @@ module.exports = function createPickupHandlers(context) {
       });
     });
 
-    auditAction({
+    await auditAction({
       actorId: user.sub,
       role: user.rol,
       action: "retiro_pesaje",
@@ -270,7 +271,7 @@ module.exports = function createPickupHandlers(context) {
       material: body.material,
       peso_neto_kg: Number(body.peso_neto_kg),
       calidad: Number(body.calidad),
-      tasa_tokens_por_10kg: getRateByMaterial(body.material).tasa_por_10kg,
+      tasa_tokens_por_10kg: rate.tasa_por_10kg,
       tokens_emitidos: tokens,
       saldo_resultante_entidad: resultingBalance,
       tope_mensual_aplicado: false,

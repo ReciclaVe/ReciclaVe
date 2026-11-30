@@ -41,7 +41,7 @@ Página 1
 
 |**Componente**|**Descripción**|
 |---|---|
-|Fase 1: contenedores<br>inteligentes|Contenedores en puntos de recolección con sensor ultrasónico, panel solar y comunicación<br>LoRa, sin compactación. Alertan al 80 % de llenado.|
+|Fase 1: contenedores<br>inteligentes|Contenedores en puntos de recolección con sensor ultrasónico, panel solar y ESP32-S3 que envía telemetría por Wi-Fi a la API; sin LoRa ni compactación. Alertan al 80 % de llenado.|
 |Fase 2: planta de reciclaje|Separa los desechos y los compacta por línea de material; por ejemplo, una línea de vidrio<br>con su sistema de separación y su compactadora.|
 |Compactadora hidráulica|Funciona con agua de red y control manual de válvulas, con circuito de drenaje y circuito<br>separado de lixiviados. Esquema conceptual definido; dimensionamiento y seguridad en<br>validación.|
 |Plataforma digital|Nivel de llenado, rutas, pesaje, trazabilidad por material y registro de tokens. Opera sin<br>conexión y sincroniza después.|
@@ -53,7 +53,7 @@ Página 1
 
 
 
-_Figura 1. Esquema ilustrativo del contenedor inteligente: panel solar, antena LoRaWAN, sensor ultrasónico JSN-SR04T y caja electrónica estanca con ESP32._ 
+_Figura 1. Esquema ilustrativo del contenedor inteligente: panel solar, antena Wi-Fi integrada del ESP32, sensor ultrasónico JSN-SR04T y caja electrónica estanca._
 
 La compactadora de la planta se validará con ensayos de presión, caudal, fuerza y relación de compactación por material, y contará con parada de emergencia, enclavamiento de acceso y bloqueo mecánico de mantenimiento, con revisión de un ingeniero colegiado. 
 

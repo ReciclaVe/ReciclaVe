@@ -2,6 +2,8 @@ DOSSIER TÉCNICO & PRESUPUESTARIO ACTUALIZADO (V2) **Proyecto: Sistema de Recicl
 
 > **Nota I5 — Corrección de reconciliación:** Las tablas originales siguientes contienen referencias estimadas y una corrección aritmética debe prevalecer. No son cotizaciones ni mediciones. Las sumas indicadas se auditan contra los componentes de la misma sección.
 
+> **Actualización de arquitectura (29 nov 2026):** El Prototipo A usará el Wi-Fi integrado del ESP32-S3; el módulo LoRa SX1262 y los totales de esta versión que lo incluyen son referencias anteriores, no partidas aprobadas para compra. El BOM vigente debe consultarse en `iot/bom-candidates.csv`; el costo actualizado queda pendiente de cotización.
+
 # **1. Descripción General del Proyecto** 
 
 El proyecto consta de **dos prototipos independientes** que se desarrollan y presupuestan por separado, complementados por un conjunto de insumos de taller, herramientas de soldadura y perfilería de tornillería/tornillería varia: 

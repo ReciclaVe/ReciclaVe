@@ -3,40 +3,70 @@
 module.exports = function createPointHandlers(context) {
   const { database, sendJson, timestampNow, mayAccessEntity, monthUsage, balance, ACCESS_DENIED_ENTITY, ENTITY_NOT_FOUND, SQL_ENTITY_BY_ID } = context;
 
-  function listPoints(request, response, user, url) {
-    const entityId = url.searchParams.get("entidad");
+  async function listPoints(request, response, user, url) {
+    if (user.is_device) {
+      sendJson(response, 403, { error: ACCESS_DENIED_ENTITY });
+      return;
+    }
 
-    if (entityId && !mayAccessEntity(user, entityId)) {
+    const requestedEntityId = url.searchParams.get("entidad");
+
+    if (requestedEntityId && !mayAccessEntity(user, requestedEntityId)) {
       sendJson(response, 403, {
         error: ACCESS_DENIED_ENTITY,
       });
       return;
     }
 
-    const points = entityId
-      ? database.prepare("SELECT * FROM puntos WHERE entidad_id = ?").all(entityId)
-      : database.prepare("SELECT * FROM puntos").all();
+    const scopedEntityId = resolveEntityScope(user, requestedEntityId);
+    const points = scopedEntityId
+      ? await database.all(`
+          SELECT p.*, e.nombre AS entidad_nombre
+          FROM puntos p
+          LEFT JOIN entidades e ON e.id = p.entidad_id
+          WHERE p.entidad_id = ?
+        `, [scopedEntityId])
+      : await database.all(`
+          SELECT p.*, e.nombre AS entidad_nombre
+          FROM puntos p
+          LEFT JOIN entidades e ON e.id = p.entidad_id
+        `);
 
+    const formatted = await Promise.all(points.map(pointToResponse));
     sendJson(response, 200, {
-      total: points.length,
-      puntos: points.map(pointToResponse),
+      total: formatted.length,
+      puntos: formatted,
     });
   }
 
-  function pointToResponse(point) {
-    const lastReading = database.prepare(`
+  function resolveEntityScope(user, requestedEntityId) {
+    if (requestedEntityId) {
+      return requestedEntityId;
+    }
+
+    const globalRoles = ["administrador", "chofer_operador", "planta"];
+    if (globalRoles.includes(user.rol)) {
+      return null;
+    }
+
+    return user.entidad_id || null;
+  }
+
+  async function pointToResponse(point) {
+    const lastReading = await database.get(`
       SELECT *
       FROM lecturas
       WHERE punto_id = ?
       ORDER BY timestamp DESC
       LIMIT 1
-    `).get(point.id);
+    `, [point.id]);
 
     return {
       id: point.id,
       codigo_externo: point.codigo_externo,
       nombre: point.nombre,
       entidad_id: point.entidad_id,
+      entidad_nombre: point.entidad_nombre || null,
       sector: point.sector,
       tipo: point.tipo,
       latitud: point.latitud,
@@ -59,16 +89,19 @@ module.exports = function createPointHandlers(context) {
     }
 
     return {
+      nodo_id: reading.nodo_id,
       timestamp: reading.timestamp,
+      distancia_cm: reading.distancia_cm,
       ocupacion_pct: reading.ocupacion_pct,
       peso_acumulado_kg: reading.peso_acumulado_kg,
       bateria_v: reading.bateria_v,
+      temperatura_c: reading.temperatura_c,
       tapa_abierta: Boolean(reading.tapa_abierta),
       alerta_80_activa: Boolean(reading.alerta_80_activa),
     };
   }
 
-  function getEntityState(request, response, user, url, entityId) {
+  async function getEntityState(request, response, user, url, entityId) {
     if (!mayAccessEntity(user, entityId)) {
       sendJson(response, 403, {
         error: ACCESS_DENIED_ENTITY,
@@ -76,17 +109,19 @@ module.exports = function createPointHandlers(context) {
       return;
     }
 
-    const entity = database.prepare(SQL_ENTITY_BY_ID).get(entityId);
+    const entity = await database.get(SQL_ENTITY_BY_ID, [entityId]);
 
     if (!entity) {
       sendJson(response, 404, { error: ENTITY_NOT_FOUND });
       return;
     }
 
-    const usage = monthUsage(entityId);
-    const points = database.prepare(
-      "SELECT * FROM puntos WHERE entidad_id = ?",
-    ).all(entityId);
+    const [usage, points, currentBalance] = await Promise.all([
+      monthUsage(entityId),
+      database.all("SELECT * FROM puntos WHERE entidad_id = ?", [entityId]),
+      balance(entityId),
+    ]);
+    const safeBalance = currentBalance || 0;
     const alerts = points
       .filter((point) => point.ocupacion_pct >= 80)
       .map(pointToAlert);
@@ -99,8 +134,8 @@ module.exports = function createPointHandlers(context) {
         tipo: entity.tipo,
         sector_ubicacion: entity.sector_ubicacion,
       },
-      saldo_tokens: balance(entityId) || 0,
-      equivalente_usd: (balance(entityId) || 0) / 100,
+      saldo_tokens: safeBalance,
+      equivalente_usd: safeBalance / 100,
       saldo_fuente: "reconstruido_movimientos",
       emision_mes_actual: usage.emision,
       tope_emision_mensual: entity.tope_emision_mensual,
@@ -136,7 +171,7 @@ module.exports = function createPointHandlers(context) {
     return Number((sum / points.length).toFixed(2));
   }
 
-  function listEntityMovements(request, response, user, url, entityId) {
+  async function listEntityMovements(request, response, user, url, entityId) {
     if (!mayAccessEntity(user, entityId)) {
       sendJson(response, 403, {
         error: ACCESS_DENIED_ENTITY,
@@ -144,9 +179,10 @@ module.exports = function createPointHandlers(context) {
       return;
     }
 
-    const entity = database.prepare(
+    const entity = await database.get(
       "SELECT id FROM entidades WHERE id = ?",
-    ).get(entityId);
+      [entityId],
+    );
 
     if (!entity) {
       sendJson(response, 404, { error: ENTITY_NOT_FOUND });
@@ -169,7 +205,7 @@ module.exports = function createPointHandlers(context) {
       limit,
       offset,
     });
-    const movements = database.prepare(query).all(...parameters);
+    const movements = await database.all(query, parameters);
 
     sendJson(response, 200, {
       entidad_id: entityId,

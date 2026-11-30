@@ -37,7 +37,7 @@ Proyecto postulado a **Innova Ciudad** (ciudades inteligentes) de la plataforma 
 - Contrato OpenAPI: `backend/openapi.yaml`
 - Persistencia MVP: SQLite embebida en `data/reciclave.sqlite`
 
-Credenciales simuladas: `chofer@reciclave.local`, `jefe.figueroa@reciclave.local`, `admin@reciclave.local` y otras cuentas usan `Piloto123!`.
+Credenciales simuladas locales: `chofer@reciclave.local`, `jefe.figueroa@reciclave.local`, `admin@reciclave.local` y otras cuentas usan `Piloto123!`. No reutilizar esta contraseña en despliegues; la siembra de producción exige contraseñas individuales y únicas mediante `RECICLAVE_SEED_PASSWORDS_JSON`.
 
 ## I3 — Hardware y validacion de campo
 

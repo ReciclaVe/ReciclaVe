@@ -128,6 +128,18 @@ CREATE TABLE IF NOT EXISTS rutas (
   FOREIGN KEY (chofer_id) REFERENCES usuarios(id)
 );
 
+CREATE TABLE IF NOT EXISTS dispositivos_iot (
+  id TEXT PRIMARY KEY,
+  nodo_id TEXT NOT NULL UNIQUE,
+  punto_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL,
+  estado TEXT NOT NULL DEFAULT 'activo' CHECK (estado IN ('activo','revocado')),
+  conectividad TEXT NOT NULL DEFAULT 'wifi_http',
+  ultimo_contacto TEXT,
+  creado_en TEXT NOT NULL,
+  FOREIGN KEY (punto_id) REFERENCES puntos(id)
+);
+
 CREATE TABLE IF NOT EXISTS auditoria (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   actor_id TEXT,

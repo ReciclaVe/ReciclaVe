@@ -32,8 +32,10 @@ paths:
         "409": { description: Reverso impediria saldo negativo }
   /api/lecturas:
     post:
-      summary: Ingestar lectura normalizada de contenedor
-      security: [{ bearerAuth: [] }]
+      summary: Ingestar lectura normalizada de contenedor (Wi-Fi ESP32-S3 o personal autorizado)
+      security:
+        - bearerAuth: []
+        - deviceTokenAuth: []
       requestBody:
         required: true
         content:
@@ -44,15 +46,79 @@ paths:
               properties:
                 punto_id: { type: string }
                 nodo_id: { type: string }
+                timestamp: { type: string, format: date-time }
                 distancia_cm: { type: number }
                 altura_util_cm: { type: number }
                 peso_acumulado_kg: { type: number }
                 voltaje_bateria_v: { type: number }
                 temperatura_c: { type: number }
-                estado_tapa: { type: boolean }
+                estado_tapa:
+                  oneOf:
+                    - { type: boolean }
+                    - { type: string, enum: [abierta, cerrada] }
       responses:
         "201": { description: Lectura insertada }
+        "200": { description: Lectura duplicada idempotente }
+        "403": { description: Rol no autorizado o dispositivo fuera de alcance }
         "422": { description: Trama fuera de rango }
+  /api/auth/me:
+    get:
+      summary: Consultar sesion autenticada vigente
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Perfil y entidad asignada }
+        "401": { description: Token invalido o expirado }
+        "403": { description: Dispositivo IoT no permitido }
+  /api/tasas:
+    get:
+      summary: Consultar tasas vigentes por material (solo lectura)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de tasas vigentes }
+  /api/dispositivos-iot:
+    get:
+      summary: Listar nodos IoT Wi-Fi registrados (solo administrador)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Lista de dispositivos sin exponer hashes ni secretos }
+        "403": { description: Solo administrador }
+    post:
+      summary: Registrar nodo IoT Wi-Fi y emitir token de privilegio minimo (solo una vez)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nodo_id, punto_id]
+              properties:
+                nodo_id: { type: string }
+                punto_id: { type: string }
+      responses:
+        "201": { description: Dispositivo registrado con device_token de unica visualizacion }
+        "409": { description: nodo_id ya registrado }
+  /api/dispositivos-iot/{id}/estado:
+    patch:
+      summary: Activar o revocar credencial de dispositivo IoT Wi-Fi
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado]
+              properties:
+                estado: { type: string, enum: [activo, revocado] }
+      responses:
+        "200": { description: Estado actualizado }
+        "404": { description: Dispositivo no encontrado }
   /api/auth/login:
     post:
       summary: Iniciar sesion
@@ -136,6 +202,25 @@ paths:
       responses:
         "200": { description: Movimientos historicos }
   /api/rutas:
+    post:
+      summary: Crear y asignar ruta de recoleccion (solo administrador)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [puntos]
+              properties:
+                puntos:
+                  type: array
+                  items: { type: string }
+                chofer_id: { type: string }
+                distancia_estimada_km: { type: number }
+      responses:
+        "201": { description: Ruta creada y asignada }
+        "403": { description: Solo administrador }
     get:
       security: [{ bearerAuth: [] }]
       parameters:
@@ -169,6 +254,19 @@ paths:
         "200": { description: Estado actualizado }
         "403": { description: Chofer no asignado }
         "409": { description: Transicion invalida }
+  /api/entidades/{id}/canjes:
+    get:
+      summary: Listar historial de canjes institucionales de la entidad
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Historial de canjes de la entidad }
+        "403": { description: Acceso cruzado }
+        "404": { description: Entidad inexistente }
   /api/canjes-institucionales:
     post:
       security: [{ bearerAuth: [] }]
@@ -194,3 +292,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    deviceTokenAuth:
+      type: apiKey
+      in: header
+      name: X-Device-Token

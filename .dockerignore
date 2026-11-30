@@ -1,0 +1,10 @@
+node_modules
+data
+.git
+.github
+.husky
+.vscode
+docs
+iot
+*.log
+.env
