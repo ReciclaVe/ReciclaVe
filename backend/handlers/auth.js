@@ -222,6 +222,13 @@ module.exports = function createAuthHandlers(context) {
       return;
     }
 
+    if (user.rol === "planta" && SYSTEM_PHASE === "piloto") {
+      sendJson(response, 403, {
+        error: "Rol planta no habilitado en fase piloto",
+      });
+      return;
+    }
+
     const entity = await findUserEntity(user);
     const payload = createUserJwtPayload(user);
 

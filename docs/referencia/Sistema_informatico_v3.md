@@ -12,12 +12,12 @@ Este documento describe la parte informática del proyecto tal como está contem
 
 | Componente | Estado |
 |---|---|
-| Aplicación web de demostración (un solo archivo HTML) | Implementada/actualizada con datos simulados, almacenamiento local y perfiles institucionales (comunal, empresarial, educativo), administrador y chofer |
-| Nodo IoT del contenedor (sensor de nivel y pesaje) | Diseñado y presupuestado; sin mediciones |
-| Servidor, base de datos y autenticación | Requeridos para el piloto de pesaje con envío inmediato; no implementados en la demo, que los simula |
-| Pesaje de retiro en fase piloto | Incluido solo como piloto: báscula de plataforma, operador y teléfono (acreditación a cuentas comunales, empresariales o educativas) |
-| Modalidad individual (billetera, QR personal y canje ciudadano) | Fuera del alcance del prototipo/piloto; prevista para el lanzamiento completo del sistema |
-| Integración con servicios públicos, alcaldías y aliados | Pendiente de convenios; el canje institucional queda sujeto a acuerdo |
+| Aplicación web del piloto (`index.html`) | Implementada con pantalla de Login JWT, RBAC para los 5 roles del piloto (`jefe_comunal`, `enlace_empresarial`, `representante_educativo`, `administrador`, `chofer_operador`), bloqueo informativo para `ciudadano` y `planta`, y Modo Demo Local separado |
+| Nodo IoT del contenedor (ESP32-S3 Wi-Fi, sensor de nivel y pesaje) | Diseñado y presupuestado; integración física y prueba de campo de 168 h pendientes |
+| Servidor, base de datos y autenticación | Implementados en Node.js 22 con soporte dual **PostgreSQL (Supabase)** para despliegue en **Railway** y **SQLite** local; incluye JWT (8 h) para usuarios y tokens de dispositivo con privilegios mínimos (`X-Device-Token`) para `POST /api/lecturas` |
+| Pesaje de retiro en fase piloto | Incluido para el piloto: báscula de plataforma, operador y teléfono (acreditación a cuentas comunales, empresariales o educativas con doble foto y auditoría 1/10) |
+| Modalidad individual (billetera, QR personal y canje ciudadano) | Fuera del alcance del prototipo/piloto; bloqueada en fase piloto y prevista para el lanzamiento completo |
+| Integración con servicios públicos, alcaldías y aliados | Pendiente de convenios y cotizaciones; el flujo definitivo de aprobación de canjes y los topes finales por entidad siguen abiertos |
 
 > **Nota sobre alcance por fases:** En la fase de prototipo y piloto operan exclusivamente cuentas institucionales/colectivas: **Comunal**, **Empresarial** y **Educativa**. La modalidad **Individual** (identificación por QR personal, billetera ciudadana y canje individual) se incorpora en la fase de lanzamiento completo.
 
@@ -31,9 +31,9 @@ La tecnología de las capas 3 y 4 constituye una propuesta de referencia sujeta 
 |---|---|---|
 | **1. Nodo en el contenedor** | ESP32-S3 con Wi-Fi integrado, sensor ultrasónico impermeable (`JSN-SR04`), celda de carga de 10 kg con `HX711`, sensores de temperatura y tapa (previstos), batería Li-ion 18650 con `TP4056` y panel solar de 5 V y 200 mA | Diseño del prototipo; sin mediciones |
 | **2. Comunicación** | El ESP32-S3 envía telemetría por Wi-Fi directamente a la API HTTP; no se usa LoRa ni gateway dedicado | Decisión del prototipo; transporte y cobertura por validar |
-| **3. Servidor de red y datos** | API HTTP y base de datos del piloto; el endpoint de lecturas existe y persiste las lecturas autenticadas. Falta integrar el transporte Wi-Fi y definir autenticación para el dispositivo | API piloto implementada; integración IoT pendiente |
-| **4. Plataforma** | Propuesta: Node-RED y Grafana para el MVP; el piloto requiere un servicio mínimo para pesajes y saldos institucionales, seguido de backend propio con autenticación | Propuesto / mínimo requerido para piloto |
-| **5. Aplicaciones web** | **Prototipo/piloto:** representante institucional (jefe comunal, enlace empresarial o autoridad educativa), administrador y chofer. **Lanzamiento completo:** se incorpora el portal/billetera individual del ciudadano con QR | Demo implementada (alcance piloto) |
+| **3. Servidor de red y datos** | API HTTP en Node.js y base de datos PostgreSQL (Supabase en despliegue Railway) / SQLite local; `POST /api/lecturas` persiste lecturas autenticadas mediante token de dispositivo con privilegios mínimos (`X-Device-Token`) | API y autenticación de dispositivo implementadas; falta integrar firmware Wi-Fi y prueba de 168 h |
+| **4. Plataforma** | Backend propio con autenticación JWT, ledger inmutable de movimientos, gestión de rutas, canjes y aprovisionamiento de nodos Wi-Fi | Implementado para piloto (desplegable en Railway + Supabase) |
+| **5. Aplicaciones web** | **Prototipo/piloto:** 5 roles operativos (`jefe_comunal`, `enlace_empresarial`, `representante_educativo`, `administrador`, `chofer_operador`) con Login JWT y Modo Demo separado. **Fase posterior:** `planta` (no habilitado en piloto). **Lanzamiento completo:** portal/billetera individual `ciudadano` con QR | Implementada para piloto |
 
 ---
 
@@ -67,7 +67,7 @@ La tecnología de las capas 3 y 4 constituye una propuesta de referencia sujeta 
 | **Ciudadano (Individual)** | Lanzamiento completo | Ver su billetera personal y código QR, buscar puntos cercanos, acreditar entregas individuales y canjear tokens por beneficios personales |
 | **Planta** | Previsto (Fase 2) | Registrar recepción y trazabilidad consolidada por material; fuera del piloto |
 
-> **Control de acceso:** La demo mantiene un selector de rol simulado sin autenticación. Una versión real exige inicio de sesión, permisos por rol y vinculación estricta a la entidad beneficiaria o ruta asignada.
+> **Control de acceso:** La aplicación exige inicio de sesión JWT, permisos por rol y vinculación estricta a la entidad beneficiaria o ruta asignada. Para presentaciones sin servidor existe un **Modo Demo Local** explícitamente separado. Los 5 roles operativos del piloto son `jefe_comunal`, `enlace_empresarial`, `representante_educativo`, `administrador` y `chofer_operador`; tanto `ciudadano` (lanzamiento completo) como `planta` (fase posterior) permanecen bloqueados en fase piloto.
 
 ---
 

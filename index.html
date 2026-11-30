@@ -1040,10 +1040,6 @@
               <strong>Chofer / Operador</strong>
               <small>Ruta diaria y pesaje</small>
             </button>
-            <button type="button" class="demo-profile-btn" data-demo-role="planta">
-              <strong>Planta</strong>
-              <small>Recepción y verificación</small>
-            </button>
             <button type="button" class="demo-profile-btn" data-demo-role="administrador">
               <strong>Administrador</strong>
               <small>Centro de control global</small>
@@ -1426,9 +1422,9 @@
             <div class="toolbar">
               <div>
                 <h2>Recepción y verificación en Planta</h2>
-                <p class="muted">Seguimiento de rutas entrantes, validación de peso en planta y control de compactación.</p>
+                <p class="muted">Vista preliminar para fase posterior al piloto: seguimiento de rutas entrantes y recepción de lotes.</p>
               </div>
-              <span class="badge">Rol: Planta</span>
+              <span class="badge warn">Fase posterior (preliminar)</span>
             </div>
             <div class="stats" id="planta-stats"></div>
             <h3>Rutas entrantes</h3>
@@ -2187,6 +2183,7 @@
             latitud: p.latitud,
             longitud: p.longitud,
             fuente_coordenada: p.fuente_coordenada,
+            estado: p.estado || "activo",
             ocupacion_pct: p.ultima_lectura?.ocupacion_pct ?? 0,
             ultima_lectura: p.ultima_lectura || null,
           }));
@@ -2268,9 +2265,19 @@
 
         if (response.status === 403) {
           const msg = String(data?.error || "");
-          if (/ciudadano/i.test(msg)) $("citizen-pilot-notice").hidden = false;
-          else if (/suspendido/i.test(msg)) showLoginError("Tu cuenta está suspendida. Contacta al administrador.");
-          else showLoginError(msg || "Acceso no autorizado en esta fase del sistema.");
+          if (/ciudadano/i.test(msg)) {
+            $("citizen-pilot-notice").innerHTML =
+              "<strong>Acceso ciudadano diferido (Fase Piloto)</strong>El acceso para ciudadanos individuales y la billetera QR personal se habilitarán en la fase de lanzamiento completo. Durante el piloto, la participación se gestiona mediante entidades comunales, empresariales y educativas.";
+            $("citizen-pilot-notice").hidden = false;
+          } else if (/planta/i.test(msg)) {
+            $("citizen-pilot-notice").innerHTML =
+              "<strong>Módulo de Planta diferido (Fase Piloto)</strong>El rol de Planta aún no está habilitado durante el piloto; se activará en una fase posterior.";
+            $("citizen-pilot-notice").hidden = false;
+          } else if (/suspendido/i.test(msg)) {
+            showLoginError("Tu cuenta está suspendida. Contacta al administrador.");
+          } else {
+            showLoginError(msg || "Acceso no autorizado en esta fase del sistema.");
+          }
           return;
         }
 
@@ -2544,13 +2551,13 @@
           <span class="stat-sub tabular">Equivalente estimado: ${formatUsd(data.balance)}</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Emisión mensual</span>
+          <span class="stat-label">Emisión mensual (tope referencial)</span>
           <strong class="stat-value">${data.emision.toLocaleString("es-VE")}</strong>
           <span class="stat-sub tabular">de ${data.topeEmision.toLocaleString("es-VE")} tokens (${emPct}%)</span>
           ${progressBarHtml(data.emision, data.topeEmision)}
         </div>
         <div class="stat">
-          <span class="stat-label">Canje mensual</span>
+          <span class="stat-label">Canje mensual (tope referencial)</span>
           <strong class="stat-value">${data.canje.toLocaleString("es-VE")}</strong>
           <span class="stat-sub tabular">de ${data.topeCanje.toLocaleString("es-VE")} tokens (${caPct}%)</span>
           ${progressBarHtml(data.canje, data.topeCanje)}
@@ -2772,11 +2779,13 @@
       $("containers-table").innerHTML = points
         .map((p) => {
           const pct = Math.min(100, Math.max(0, Number(p.ocupacion_pct) || 0));
+          const isPendingLoc = p.estado === "ubicacion_pendiente" || p.coord_estado === "pendiente_correccion";
+          const locBadge = isPendingLoc ? ` <span class="badge warn">Ubicación pendiente</span>` : "";
           const tele = p.ultima_lectura?.nodo_id
             ? `${p.ultima_lectura.nodo_id} · ${p.ultima_lectura.bateria_v ?? "–"} V`
-            : `${p.latitud}, ${p.longitud}`;
+            : `${p.latitud}, ${p.longitud} (ref.)`;
           return `<tr class="${pct >= ALERT_THRESHOLD_PCT ? "warning-row" : ""}">
-            <td data-label="Punto"><strong>${p.nombre}</strong></td>
+            <td data-label="Punto"><strong>${p.nombre}</strong>${locBadge}</td>
             <td data-label="Modalidad">${p.modalidad}</td>
             <td data-label="Entidad">${entityName(p.entidad_id)}</td>
             <td data-label="Sector">${p.sector}</td>

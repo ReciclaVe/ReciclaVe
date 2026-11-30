@@ -2,40 +2,42 @@
 
 Proyecto postulado a **Innova Ciudad** (ciudades inteligentes) de la plataforma Innova Venezuela. Propone contenedores inteligentes con sensores IoT, una planta que separa y compacta por material, una plataforma de trazabilidad y un sistema de tokens por peso verificado, con inclusión de comunas y recolectores. Zona piloto: San Antonio de los Altos (4 sectores, 16 puntos).
 
-> **Estado:** diseño y simulación. No hay mediciones del sensor, del pesaje ni de la compactadora. Las cifras económicas y de impacto son estimaciones del equipo.
+> **Estado:** plataforma web y API REST del piloto implementadas (desplegable en Railway con PostgreSQL en Supabase, y ejecutable en local con SQLite). Aún no hay mediciones físicas del sensor IoT, del pesaje en campo ni de la compactadora; las cifras económicas y de impacto siguen siendo estimaciones del equipo.
 
 ## Contenido
 
 | Carpeta | Qué contiene |
 | --- | --- |
-| `index.html` | Aplicación web v3 en un solo archivo: 5 roles institucionales, 16 puntos, mapa y filtros, rutas, pesaje con evidencias, ledger de movimientos, cola offline y canjes por modalidad. |
-| `docs/` | Archivos de documentación, imágenes y originales del proyecto. |
+| `index.html` | Aplicación web del piloto con Login JWT + RBAC (5 roles operativos del piloto, bloqueo informativo para `ciudadano` y `planta`, y Modo Demo Local separado), 16 puntos, mapa y filtros, rutas, pesaje en 3 pasos con evidencias, ledger de movimientos, cola offline, catálogo visual de canjes y gestión de nodos IoT Wi-Fi. |
+| `backend/` | API REST en Node.js 22 con adaptador dual (**PostgreSQL en Supabase** vía `DATABASE_URL` o **SQLite** local), autenticación JWT (8 h), credenciales de dispositivo IoT con privilegios mínimos (`X-Device-Token`) y contrato OpenAPI. |
+| `docs/` | Archivos de documentación, guías de despliegue (`deploy_railway_supabase.md`, `handoff_deploy_ia.md`), propuestas UI y seguimiento QA. |
 | `docs/referencia/` | Markdown de referencia y guías. Esta carpeta concentra la documentación editable estable. |
 | `docs/pdf/` | Versiones PDF originales de los documentos del proyecto. |
 | `docs/imagenes/` | Esquema del contenedor inteligente y esquema conceptual de la compactadora. |
 
-## Ver la demo
+## Ejecutar y desplegar
 
-- **Local:** abre `index.html` en un navegador con conexión a internet (usa Leaflet, mosaicos de mapa y OSRM).
-- **GitHub Pages (recomendado para presentar):** en el repositorio, *Settings → Pages → Deploy from a branch → main / (root)*. GitHub mostrará la URL asignada al publicar la carpeta raíz. Con HTTPS, la cámara y la ubicación funcionan con menos restricciones que al abrir el archivo desde el disco.
+- **Despliegue en línea (Railway + Supabase):** ver [docs/deploy_railway_supabase.md](docs/deploy_railway_supabase.md) (usa `Dockerfile`, `railway.json`, `DATABASE_URL` con Session pooler IPv4 y healthcheck en `GET /api/health`).
+- **Local con backend:** ejecutar `node backend/server.js` y abrir `http://localhost:3001` (sirve `index.html` y la API en el mismo origen).
+- **Modo Demo sin servidor:** desde la pantalla de Login se puede ingresar explícitamente al **Modo Demo Local** con datos simulados en `localStorage`.
 
-## Limitaciones de la demo
+## Limitaciones y alcance del piloto
 
-- Los datos (llenado, saldos, historial) son simulados y se guardan en `localStorage` del navegador; no se comparten entre dispositivos.
-- El selector de rol no tiene autenticación; no es apto para uso real.
-- Las evidencias se conservan localmente en el navegador mediante IndexedDB y no se suben a un servidor.
-- Algunas coordenadas de los puntos son aproximadas o provienen de Plus Codes por confirmar.
-- Depende de servicios externos: Leaflet y mosaicos de mapa. OSRM es opcional y la ruta conserva un respaldo de vecino más cercano.
+- Los **5 roles operativos del piloto** son `jefe_comunal`, `enlace_empresarial`, `representante_educativo`, `administrador` y `chofer_operador`. Tanto `ciudadano` (lanzamiento completo) como `planta` (fase posterior) permanecen bloqueados en fase piloto.
+- En **Modo Demo Local**, los datos se guardan en `localStorage` e IndexedDB del navegador; en modo **HTTP_PILOT** persisten en PostgreSQL (Supabase) o SQLite.
+- Siguen pendientes de corrección en campo las ubicaciones de **U.E.N. Filomena Antonia Palma** y **Bulevar de Las Minas**; las demás coordenadas son referencias, no verificaciones de campo.
+- El flujo de aprobación de canjes, los topes definitivos por entidad y los convenios con aliados/servicios públicos siguen abiertos.
 - El prototipo no usa cédulas, billetera individual ni QR personal; dichas funciones quedan diferidas al lanzamiento completo.
 
-## Backend piloto I2
+## Backend piloto I2 (PostgreSQL / Supabase y SQLite)
 
 - Inicializar datos: `node backend/seed.js`
-- Ejecutar API: `node backend/server.js`
-- Ejecutar pruebas: `node --test backend/server.test.js`
-- API local: `http://localhost:3001`
+- Ejecutar API + Web: `node backend/server.js`
+- Ejecutar pruebas: `node --test backend/server.test.js iot/telemetry.test.js`
+- API local: `http://localhost:3001` · Healthcheck: `GET /api/health`
 - Contrato OpenAPI: `backend/openapi.yaml`
-- Persistencia MVP: SQLite embebida en `data/reciclave.sqlite`
+- Persistencia: **PostgreSQL (Supabase)** cuando existe `DATABASE_URL` (`backend/schema.postgres.sql`); **SQLite** embebida en `data/reciclave.sqlite` (`backend/schema.sql`) en desarrollo y pruebas locales.
+- Autenticación IoT Wi-Fi: `X-Device-Token` (o `Bearer rcv_dev_...`) con privilegios mínimos restringidos a `POST /api/lecturas` de su nodo/punto asignado.
 
 Credenciales simuladas locales: `chofer@reciclave.local`, `jefe.figueroa@reciclave.local`, `admin@reciclave.local` y otras cuentas usan `Piloto123!`. No reutilizar esta contraseña en despliegues; la siembra de producción exige contraseñas individuales y únicas mediante `RECICLAVE_SEED_PASSWORDS_JSON`.
 

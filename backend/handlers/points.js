@@ -72,6 +72,7 @@ module.exports = function createPointHandlers(context) {
       latitud: point.latitud,
       longitud: point.longitud,
       fuente_coordenada: point.fuente_coordenada,
+      estado: point.estado,
       ultima_lectura: readingToResponse(lastReading, point),
     };
   }

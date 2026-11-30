@@ -121,28 +121,24 @@ test("I4 crea reverso sin borrar el movimiento original",async()=>{
   assert.equal(reversal.payload.movimiento_original,pickup.payload.movimiento_id);
 });
 
-test("Modulo 1: roles planta, ciudadano bloqueado en piloto, /api/auth/me y alcance de entidad",async()=>{
+test("Modulo 1: roles ciudadano y planta bloqueados en piloto, /api/auth/me, /api/tasas y alcance de entidad",async()=>{
   const citizen=await request("POST","/api/auth/login",{username:"ciudadano@reciclave.local",password:"Piloto123!"});
   assert.equal(citizen.status,403);
   assert.match(citizen.payload.error,/ciudadano/i);
 
   const planta=await request("POST","/api/auth/login",{username:"planta@reciclave.local",password:"Piloto123!"});
-  assert.equal(planta.status,200);
-  assert.equal(planta.payload.usuario.rol,"planta");
-  const me=await request("GET","/api/auth/me",null,planta.payload.access_token);
-  assert.equal(me.status,200);
-  assert.equal(me.payload.usuario.username,"planta@reciclave.local");
-
-  const plantaPoints=await request("GET","/api/puntos",null,planta.payload.access_token);
-  assert.equal(plantaPoints.status,200);
-  assert.equal(plantaPoints.payload.puntos.length,16);
-  const plantaRoutes=await request("GET","/api/rutas",null,planta.payload.access_token);
-  assert.equal(plantaRoutes.status,200);
-  const plantaRates=await request("GET","/api/tasas",null,planta.payload.access_token);
-  assert.equal(plantaRates.status,200);
-  assert.ok(plantaRates.payload.tasas.length>=5);
+  assert.equal(planta.status,403);
+  assert.match(planta.payload.error,/planta/i);
 
   const jefe=await request("POST","/api/auth/login",{username:"jefe.figueroa@reciclave.local",password:"Piloto123!"});
+  assert.equal(jefe.status,200);
+  const me=await request("GET","/api/auth/me",null,jefe.payload.access_token);
+  assert.equal(me.status,200);
+  assert.equal(me.payload.usuario.username,"jefe.figueroa@reciclave.local");
+
+  const rates=await request("GET","/api/tasas",null,jefe.payload.access_token);
+  assert.equal(rates.status,200);
+  assert.ok(rates.payload.tasas.length>=5);
   assert.equal(jefe.status,200);
   assert.equal(jefe.payload.usuario.entidad_nombre,"Comuna Sector Figueroa");
   const scopedPoints=await request("GET","/api/puntos",null,jefe.payload.access_token);
