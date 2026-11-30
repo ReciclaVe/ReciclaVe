@@ -30,6 +30,46 @@ paths:
       responses:
         "201": { description: Reverso registrado }
         "409": { description: Reverso impediria saldo negativo }
+  /api/v1/telemetria:
+    post:
+      summary: Recibir telemetria ESP32-S3 (JSN-SR04T + HX711) con x-api-key
+      security:
+        - apiKeyAuth: []
+        - deviceTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contenedor_id, distancia_cm, porcentaje_llenado, alerta_80]
+              properties:
+                contenedor_id: { type: string, example: CONT-01 }
+                distancia_cm: { type: number, minimum: 0, maximum: 400 }
+                porcentaje_llenado: { type: integer, minimum: 0, maximum: 100 }
+                peso_kg: { type: number, minimum: 0, maximum: 200 }
+                bateria_v: { type: number, minimum: 0, maximum: 10 }
+                alerta_80: { type: boolean }
+      responses:
+        "201": { description: Lectura almacenada en lecturas_contenedores }
+        "401": { description: API Key invalida o ausente }
+        "422": { description: JSON mal formado o campo fuera de rango }
+    get:
+      summary: Listar historial de telemetria ESP32-S3 (JSON o CSV)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: contenedor_id
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, maximum: 1000, default: 50 }
+        - in: query
+          name: formato
+          schema: { type: string, enum: [json, csv], default: json }
+      responses:
+        "200": { description: Historial de lecturas de contenedores }
+        "403": { description: Solo administrador o chofer }
   /api/lecturas:
     post:
       summary: Ingestar lectura normalizada de contenedor (Wi-Fi ESP32-S3 o personal autorizado)
@@ -296,3 +336,7 @@ components:
       type: apiKey
       in: header
       name: X-Device-Token
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key

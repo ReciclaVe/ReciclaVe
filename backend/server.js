@@ -15,6 +15,7 @@ const createRedemptionHandlers = require("./handlers/redemptions");
 const createReadingHandlers = require("./handlers/readings");
 const createEconomyHandlers = require("./handlers/economy");
 const createDeviceHandlers = require("./handlers/devices");
+const createTelemetryHandlers = require("./handlers/telemetry");
 
 const PORT = Number(process.env.PORT || 3001);
 const DEFAULT_JWT_SECRET = "reciclave-demo-change-in-production";
@@ -62,7 +63,7 @@ function sendJson(response, status, body) {
     "Content-Length": Buffer.byteLength(payload),
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Authorization,Content-Type,X-Device-Token",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,X-Device-Token,x-api-key",
     "Access-Control-Allow-Methods": "GET,POST,PATCH,OPTIONS",
   });
   response.end(payload);
@@ -144,6 +145,8 @@ const {
   listDevices,
   registerDevice,
   updateDeviceStatus,
+  receiveTelemetry,
+  listTelemetry,
 } = {
   ...authHandlers,
   ...createPointHandlers(handlerContext),
@@ -153,6 +156,7 @@ const {
   ...createReadingHandlers(handlerContext),
   ...createEconomyHandlers(handlerContext),
   ...createDeviceHandlers(handlerContext),
+  ...createTelemetryHandlers(handlerContext),
 };
 
 function isDeviceAllowedRoute(request, url) {
@@ -177,6 +181,11 @@ async function handlePublicRoute(request, response, url) {
 
   if (url.pathname === "/api/auth/login" && request.method === "POST") {
     await login(request, response);
+    return true;
+  }
+
+  if (url.pathname === "/api/v1/telemetria" && request.method === "POST") {
+    await receiveTelemetry(request, response);
     return true;
   }
 
@@ -337,6 +346,12 @@ const AUTHENTICATED_ROUTES = [
     pattern: /^\/api\/canjes-institucionales$/,
     handler: ({ request, response, user }) =>
       requestRedemption(request, response, user),
+  },
+  {
+    method: "GET",
+    pattern: /^\/api\/v1\/telemetria$/,
+    handler: ({ request, response, user, url }) =>
+      listTelemetry(request, response, user, url),
   },
   {
     method: "POST",

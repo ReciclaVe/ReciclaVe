@@ -140,6 +140,20 @@ CREATE TABLE IF NOT EXISTS dispositivos_iot (
   FOREIGN KEY (punto_id) REFERENCES puntos(id)
 );
 
+CREATE TABLE IF NOT EXISTS lecturas_contenedores (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  contenedor_id TEXT NOT NULL,
+  distancia_cm REAL NOT NULL,
+  porcentaje_llenado INTEGER NOT NULL CHECK (porcentaje_llenado >= 0 AND porcentaje_llenado <= 100),
+  peso_kg REAL,
+  bateria_v REAL,
+  alerta_80 INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_lecturas_contenedor_fecha
+ON lecturas_contenedores (contenedor_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS auditoria (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   actor_id TEXT,

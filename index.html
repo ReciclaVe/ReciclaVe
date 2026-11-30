@@ -1581,6 +1581,39 @@
               </table>
             </div>
           </div>
+
+          <div id="telemetry-v1-card" class="card" hidden>
+            <div class="toolbar">
+              <div>
+                <h2>Telemetría ESP32-S3 en vivo (<code>POST /api/v1/telemetria</code>)</h2>
+                <p class="muted">Lecturas recibidas con <code>x-api-key</code> o <code>X-Device-Token</code> desde los contenedores (JSN-SR04T + HX711).</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button id="refresh-telemetry-btn" class="button ghost small" type="button">Actualizar</button>
+                <button id="export-telemetry-csv-btn" class="button secondary small" type="button">Exportar CSV</button>
+              </div>
+            </div>
+            <div id="telemetry-v1-empty" class="empty-state" hidden>
+              <strong>Aún no llegan lecturas de ESP32-S3</strong>
+              <p>Cuando el nodo envíe su primer <code>POST /api/v1/telemetria</code> con <code>x-api-key</code>, las lecturas aparecerán aquí y actualizarán el mapa automáticamente.</p>
+            </div>
+            <div id="telemetry-v1-wrap" class="table-wrap">
+              <table class="responsive-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Contenedor</th>
+                    <th>Distancia</th>
+                    <th>Llenado</th>
+                    <th>Peso</th>
+                    <th>Batería</th>
+                    <th>Alerta 80%</th>
+                  </tr>
+                </thead>
+                <tbody id="telemetry-v1-table"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
       </main>
     </div>
@@ -1808,6 +1841,7 @@
       routes: [],
       rates: [],
       devices: [],
+      telemetry: [],
     };
     let containersMap = null;
     let routesMap = null;
@@ -2212,8 +2246,12 @@
         }
 
         if (role === "administrador") {
-          const devRes = await apiFetch("/api/dispositivos-iot");
+          const [devRes, telRes] = await Promise.all([
+            apiFetch("/api/dispositivos-iot"),
+            apiFetch("/api/v1/telemetria?limit=50"),
+          ]);
           if (devRes.ok) pilotData.devices = devRes.payload?.dispositivos || [];
+          if (telRes.ok) pilotData.telemetry = telRes.payload?.lecturas || [];
         }
       } catch (err) {
         if (err.message !== "SESSION_EXPIRED") {
@@ -3417,7 +3455,32 @@
 
       const isAdmin = currentRole() === "administrador";
       $("iot-devices-card").hidden = !isAdmin;
-      if (isAdmin) renderDevicesSection();
+      $("telemetry-v1-card").hidden = !isAdmin;
+      if (isAdmin) {
+        renderDevicesSection();
+        renderTelemetrySection();
+      }
+    }
+
+    function renderTelemetrySection() {
+      const list = isPilotMode() ? pilotData.telemetry || [] : [];
+      $("telemetry-v1-empty").hidden = list.length > 0;
+      $("telemetry-v1-wrap").hidden = list.length === 0;
+      $("export-telemetry-csv-btn").disabled = !isPilotMode() || list.length === 0;
+
+      $("telemetry-v1-table").innerHTML = list
+        .map(
+          (r) => `<tr class="${r.alerta_80 ? "warning-row" : ""}">
+            <td data-label="Fecha">${new Date(r.created_at).toLocaleString("es-VE")}</td>
+            <td data-label="Contenedor"><code>${r.contenedor_id}</code></td>
+            <td data-label="Distancia" class="tabular">${Number(r.distancia_cm).toFixed(1)} cm</td>
+            <td data-label="Llenado" class="tabular"><span class="${fillBadgeClass(r.porcentaje_llenado)}">${r.porcentaje_llenado}%</span></td>
+            <td data-label="Peso" class="tabular">${r.peso_kg == null ? "–" : `${Number(r.peso_kg).toFixed(2)} kg`}</td>
+            <td data-label="Batería" class="tabular">${r.bateria_v == null ? "–" : `${Number(r.bateria_v).toFixed(2)} V`}</td>
+            <td data-label="Alerta 80%">${r.alerta_80 ? "<span class='badge danger'>Activa</span>" : "<span class='badge success'>Normal</span>"}</td>
+          </tr>`,
+        )
+        .join("");
     }
 
     function renderDevicesSection() {
@@ -3766,6 +3829,33 @@
 
     $("generate-route").addEventListener("click", generateRoute);
     $("sync-now").addEventListener("click", drainQueue);
+
+    $("refresh-telemetry-btn").addEventListener("click", async () => {
+      if (!isPilotMode()) return;
+      await refreshPilotData();
+      renderTelemetrySection();
+      showToast("Lecturas ESP32-S3 actualizadas.", "info");
+    });
+
+    $("export-telemetry-csv-btn").addEventListener("click", async () => {
+      if (!isPilotMode() || !session?.access_token) return;
+      const base = (session.apiBaseUrl || defaultApiBaseUrl()).replace(/\/+$/, "");
+      const res = await fetch(`${base}/api/v1/telemetria?limit=1000&formato=csv`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) {
+        showToast("No se pudo exportar el CSV de telemetría.", "error");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "telemetria-esp32.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("CSV de telemetría descargado.", "success");
+    });
 
     $("reset-demo").addEventListener("click", async () => {
       if (isPilotMode()) return;

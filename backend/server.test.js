@@ -57,7 +57,7 @@ test("production seed requires unique passwords and a strong device token", () =
 
 async function request(method,url,body,token,extraHeaders={}){const r=await fetch(base+url,{method,headers:{...(body?{"Content-Type":"application/json"}:{}),...(token?{Authorization:`Bearer ${token}`}:{}),...extraHeaders},body:body?JSON.stringify(body):undefined});let payload=null;try{payload=await r.json()}catch{}return{status:r.status,payload}}
 
-test.before(async()=>{const env={...process.env,PORT:"3217",RECICLAVE_DB_PATH:testDbPath};server=spawn(process.execPath,[path.join(__dirname,"seed.js")],{env,stdio:"ignore"});await new Promise((resolve,reject)=>{server.on("exit",code=>code===0?resolve():reject(new Error("seed fallo")))});server=spawn(process.execPath,[path.join(__dirname,"server.js")],{env,stdio:"ignore"});for(let i=0;i<40;i++){try{await fetch(base+"/api/puntos");break}catch{}await new Promise(r=>setTimeout(r,50))}});
+test.before(async()=>{const env={...process.env,PORT:"3217",RECICLAVE_DB_PATH:testDbPath,DEVICE_API_KEY:"esp32_test_key_9f8a7b6c5d4e3f2a1"};server=spawn(process.execPath,[path.join(__dirname,"seed.js")],{env,stdio:"ignore"});await new Promise((resolve,reject)=>{server.on("exit",code=>code===0?resolve():reject(new Error("seed fallo")))});server=spawn(process.execPath,[path.join(__dirname,"server.js")],{env,stdio:"ignore"});for(let i=0;i<40;i++){try{await fetch(base+"/api/puntos");break}catch{}await new Promise(r=>setTimeout(r,50))}});
 
 test.after(() => {
   if (server?.pid) {
@@ -230,4 +230,31 @@ test("Fase 2: GET /api/entidades/:id/canjes devuelve historial propio y bloquea 
   assert.ok(own.payload.canjes.length>=1);
   const denied=await request("GET","/api/entidades/51111111-2222-4333-8444-555555555555/canjes",null,token);
   assert.equal(denied.status,403);
+});
+
+test("ESP32-S3 /api/v1/telemetria valida x-api-key, persiste lectura, actualiza mapa y exporta CSV",async()=>{
+  const unauth=await request("POST","/api/v1/telemetria",{contenedor_id:"CONT-01",distancia_cm:21.0,porcentaje_llenado:80,peso_kg:6.45,bateria_v:3.85,alerta_80:true});
+  assert.equal(unauth.status,401);
+
+  const invalid=await request("POST","/api/v1/telemetria",{contenedor_id:"CONT-01",distancia_cm:21.0,porcentaje_llenado:150,alerta_80:true},null,{"x-api-key":"esp32_test_key_9f8a7b6c5d4e3f2a1"});
+  assert.equal(invalid.status,422);
+
+  const ok=await request("POST","/api/v1/telemetria",{contenedor_id:"CONT-01",distancia_cm:21.0,porcentaje_llenado:80,peso_kg:6.45,bateria_v:3.85,alerta_80:true},null,{"x-api-key":"esp32_test_key_9f8a7b6c5d4e3f2a1"});
+  assert.equal(ok.status,201);
+  assert.equal(ok.payload.status,"ok");
+  assert.equal(ok.payload.alerta_activada,true);
+  assert.equal(ok.payload.punto_vinculado,"P-01");
+
+  const admin=await request("POST","/api/auth/login",{username:"admin@reciclave.local",password:"Piloto123!"});
+  const list=await request("GET","/api/v1/telemetria?contenedor_id=CONT-01",null,admin.payload.access_token);
+  assert.equal(list.status,200);
+  assert.equal(list.payload.total,1);
+  assert.equal(list.payload.lecturas[0].peso_kg,6.45);
+  assert.equal(list.payload.lecturas[0].alerta_80,true);
+
+  const csvRes=await fetch(base+"/api/v1/telemetria?formato=csv",{headers:{Authorization:`Bearer ${admin.payload.access_token}`}});
+  assert.equal(csvRes.status,200);
+  const csvText=await csvRes.text();
+  assert.match(csvText,/contenedor_id,distancia_cm,porcentaje_llenado/);
+  assert.match(csvText,/CONT-01,21,80,6\.45,3\.85,true/);
 });
