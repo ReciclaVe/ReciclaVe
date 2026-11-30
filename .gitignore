@@ -3,3 +3,4 @@ Thumbs.db
 node_modules/
 *.log
 data/
+/iot/reciclave_node/secrets.h

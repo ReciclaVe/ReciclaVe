@@ -26,11 +26,11 @@ Esta guía paso a paso explica cómo activar, probar y conectar los nodos físic
 ## 2. Paso 1 · Configurar Railway y Supabase
 
 1. **Asegura el último código en GitHub (`main`):** haz `git commit` y `git push` para que Railway despliegue los cambios (`backend/handlers/telemetry.js`, `backend/schema.postgres.sql`, `index.html`).
-2. **Agrega `DEVICE_API_KEY` en Railway:**
-   - Ve a tu servicio en Railway → **Variables** → **New Variable**:
-     - **Nombre:** `DEVICE_API_KEY`
-     - **Valor:** una cadena aleatoria segura de al menos 32 caracteres (por ejemplo `esp32_ccs_9f8a7b6c5d4e3f2a1b0c9d8e7f6a5b4c`).
-   - Guarda los cambios y espera a que Railway termine el redeploy.
+2. **Autentica cada nodo con su propio token:**
+   - Recomendado: registra el nodo en la aplicación como administrador; el token se muestra una sola vez. No lo compartas ni lo subas a Git.
+   - El nodo seed `NOD-SAA-001` ya usa el valor privado de `RECICLAVE_SEED_DEVICE_TOKEN` configurado en Railway. Ese mismo valor se puede usar en su `secrets.h`; no lo pegues en este documento ni en el chat.
+   - `DEVICE_API_KEY` es una clave global opcional. No la agregues para las pruebas del nodo: los tokens individuales permiten revocar un dispositivo sin afectar a los demas.
+   - No hace falta redeployar Railway al usar un token individual ya registrado.
 3. **Verificación de tabla en Supabase:**
    - Al arrancar, `backend/server.js` ejecuta automáticamente `backend/schema.postgres.sql` y crea la tabla `lecturas_contenedores` y su índice `idx_lecturas_contenedor_fecha`.
    - Puedes confirmarlo en Supabase → **Table Editor** → `lecturas_contenedores`.
@@ -78,61 +78,16 @@ Envía `"porcentaje_llenado": 150` → debe devolver HTTP `422`.
 - **Nunca** guardes `ssid`, `password` ni `apiKey` dentro del repositorio Git.
 - Almacénalos en **NVS (`Preferences`)** o en un archivo local `secrets.h` ignorado por `.gitignore`.
 
-### Fragmento de envío HTTPS para ESP32-S3 (Arduino IDE / PlatformIO)
-```cpp
-#include <WiFi.h>
-#include <WiFiClientSecure.h>
-#include <HTTPClient.h>
-#include <Preferences.h>
+### Firmware del montaje actual (Arduino IDE)
 
-Preferences prefs;
+El envio HTTPS y la lectura del JSN-SR04T/HX711 estan implementados en `iot/reciclave_node/reciclave_node.ino`. Copia `iot/reciclave_node/secrets.example.h` como `iot/reciclave_node/secrets.h`, completa SSID, clave Wi-Fi y el token del nodo seed, y carga el sketch. `secrets.h` esta excluido de Git.
 
-bool enviarTelemetria(
-  const String& contenedorId,
-  float distanciaCm,
-  int porcentajeLlenado,
-  float pesoKg,
-  float bateriaV,
-  bool alerta80
-) {
-  if (WiFi.status() != WL_CONNECTED) return false;
+El sketch usa `X-Device-Token` y valida el certificado HTTPS de Railway. No habilites `setInsecure()`. Pines actuales: JSN-SR04T `TRIG=4`, `ECHO=5`; HX711 `DT=6`, `SCK=7`.
 
-  String serverUrl = prefs.getString("api_url", "");   // https://<tu-proyecto>.up.railway.app/api/v1/telemetria
-  String apiKey    = prefs.getString("api_key", "");   // mismo valor que DEVICE_API_KEY en Railway
-
-  WiFiClientSecure client;
-  client.setInsecure(); // Para prueba inicial; en despliegue definitivo fijar CA raíz (setCACert)
-
-  HTTPClient http;
-  if (!http.begin(client, serverUrl)) return false;
-
-  http.setTimeout(10000);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("x-api-key", apiKey);
-
-  char payload[256];
-  snprintf(
-    payload,
-    sizeof(payload),
-    "{\"contenedor_id\":\"%s\",\"distancia_cm\":%.2f,\"porcentaje_llenado\":%d,\"peso_kg\":%.2f,\"bateria_v\":%.2f,\"alerta_80\":%s}",
-    contenedorId.c_str(),
-    distanciaCm,
-    porcentajeLlenado,
-    pesoKg,
-    bateriaV,
-    alerta80 ? "true" : "false"
-  );
-
-  int httpCode = http.POST((uint8_t*)payload, strlen(payload));
-  Serial.printf("POST /api/v1/telemetria -> HTTP %d\n", httpCode);
-  http.end();
-
-  return (httpCode == 200 || httpCode == 201);
-}
-```
+La altura de `105 cm` es provisional: resulta de que 21 cm de distancia representan 80 % de llenado. El JSN-SR04T tiene una distancia minima de medicion cercana a ese umbral; valida varias lecturas con la tapa cerrada y el recipiente real. El HX711 solo reporta cuentas crudas por serial y no envia `peso_kg` hasta calibrarlo. No hay sensor de tapa, temperatura ni bateria en el montaje declarado, por lo que esos valores no se inventan.
 
 ### Mapeo automático con los puntos del mapa
-Para que las lecturas actualicen automáticamente el porcentaje en el mapa de ReciclaVe, usa cualquiera de estos formatos en `contenedor_id`:
+Para el token individual seed `NOD-SAA-001`, la API vincula el dispositivo al punto asignado `P-01`. Usa el mismo `nodo_id` en `contenedor_id`. Para otros dispositivos, la API acepta estos formatos:
 - `CONT-01` … `CONT-16` (se vincula automáticamente con `P-01` … `P-16`).
 - `P-01` … `P-16` (código externo directo del punto).
 - Un `nodo_id` registrado en *Configuración y Nodos Wi-Fi* (ej. `NOD-SAA-001`).
@@ -153,7 +108,7 @@ Para que las lecturas actualicen automáticamente el porcentaje en el mapa de Re
 
 | Código HTTP | Causa probable | Acción |
 | :--- | :--- | :--- |
-| `401` | Falta `x-api-key` o no coincide con `DEVICE_API_KEY` en Railway | Verificar variable en Railway y valor guardado en NVS del ESP32-S3 |
+| `401` | Falta `X-Device-Token` o el token no pertenece a un dispositivo activo | Verificar que se copio el token individual correcto en `secrets.h`; no agregar una clave global por comodidad |
 | `422` | JSON inválido o campo fuera de rango (`distancia_cm` > 400, `porcentaje_llenado` no entero o `alerta_80` no booleano) | Revisar el `Serial.println(payload)` en el ESP32 antes del `POST` |
 | `500` | Fallo de conexión Railway ↔ Supabase | Revisar `DATABASE_URL` (usar **Session pooler** IPv4) y los **Deploy Logs** en Railway |
-| `-1` / Timeout en ESP32 | Sin señal Wi-Fi o URL sin `https://` | Verificar `WiFi.RSSI()`, DNS y que la URL comience con `https://` |
+| `-1` / Timeout en ESP32 | Sin señal Wi-Fi, URL sin `https://` o falla TLS | Verificar Wi-Fi/DNS y mantener la validacion del certificado HTTPS habilitada |

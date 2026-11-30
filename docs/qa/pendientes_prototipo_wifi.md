@@ -1,13 +1,15 @@
 # Pendientes del prototipo IoT con Wi-Fi
 
 **Actualizado:** 29 de noviembre de 2026  
-**Estado:** arquitectura de conectividad definida; integración física y de firmware pendiente.
+**Estado:** envio HTTPS y autenticacion por nodo implementados en el firmware; compilacion, carga y validacion fisica pendientes.
 
 ## Decisión vigente
 
-- El prototipo usa un ESP32-S3 con Wi-Fi integrado y envía lecturas directamente a la API.
+- El prototipo usa un ESP32-S3 con Wi-Fi integrado y envía lecturas por HTTPS a `POST /api/v1/telemetria`.
 - No se usarán módulo SX1262, LoRaWAN, gateway LoRaWAN ni UPS para gateway.
 - Se necesita una red Wi-Fi con cobertura y ruta al backend en el punto de prueba.
+- Montaje declarado: ESP32-S3 N16R8, JSN-SR04T (`TRIG=4`, `ECHO=5`) y HX711 (`DT=6`, `SCK=7`). No hay sensores de tapa, temperatura ni voltaje de batería.
+- La altura útil de 105 cm se deriva provisionalmente de que 21 cm corresponde al umbral de 80 %; falta medirla físicamente.
 - El BOM y los documentos de diseño actuales reflejan esta decisión; las partidas LoRa del presupuesto v2 son referencias anteriores y no están aprobadas para compra.
 
 ## Pendientes de implementación
@@ -15,16 +17,17 @@
 ### Nodo y firmware
 
 - [ ] Completar la lectura real del sensor ultrasónico impermeable y validar su instalación.
-- [ ] Integrar y calibrar el sensor de temperatura (`DS18B20` o `BME280`), el interruptor de tapa IP67 y la celda de carga de 10 kg con HX711.
-- [ ] Implementar Wi-Fi y envío HTTP a `POST /api/lecturas`; sustituir los valores de ejemplo y la marca de tiempo manual del firmware.
-- [ ] Configurar credenciales de red y secretos fuera del código y del repositorio.
+- [ ] Verificar en campo la lectura del JSN-SR04T y la altura útil del contenedor; el umbral de 21 cm está cerca de la distancia mínima declarada para este sensor.
+- [ ] Calibrar el HX711 con tara y una pesa de referencia antes de convertir sus cuentas crudas a kg; no usar la lectura como pesaje oficial.
+- [x] Implementar Wi-Fi, HTTPS y envío a `POST /api/v1/telemetria`; falta compilar y validar con la placa real.
+- [x] Preparar credenciales locales fuera de Git mediante `iot/reciclave_node/secrets.h`, ignorado por `.gitignore`.
 - [ ] Definir hora por NTP/RTC, reintentos, comportamiento sin conexión y sincronización posterior sin duplicar lecturas.
 - [ ] Medir voltaje de batería con el circuito real y validar alimentación, carga solar y consumo del nodo.
 
 ### API y seguridad
 
-- [ ] Definir autenticación de dispositivo con privilegios mínimos. El endpoint actual exige JWT de usuario y solo admite roles administrativos u operativos; no incrustar credenciales personales en el ESP32.
-- [ ] Determinar cómo llegará el nodo al backend desde la red de campo y desplegar HTTPS antes de transmitir datos reales fuera de un entorno local controlado.
+- [x] Implementar autenticación de dispositivo con token individual; usar `X-Device-Token`, no credenciales personales ni una clave global compartida.
+- [x] Configurar el endpoint HTTPS público en Railway y validar que peticiones sin token reciban `401`.
 - [ ] Validar el mapeo de `nodo_id`, `punto_id`, altura útil, timestamp, distancia, peso, batería, temperatura y estado de tapa con el contrato de la API.
 - [ ] Probar errores HTTP, expiración de credenciales, pérdida de Wi-Fi, reintentos y recuperación de lecturas pendientes.
 
@@ -38,7 +41,7 @@
 
 ## Criterio para considerar lista la integración
 
-Un nodo de prueba debe enviar lecturas autenticadas al backend por Wi-Fi, recuperarse de cortes sin perder ni duplicar registros, y completar la prueba de campo con evidencia reproducible. Hasta entonces, el firmware sigue siendo un esqueleto y no debe presentarse como una integración IoT operativa.
+Un nodo de prueba debe enviar lecturas autenticadas al backend por Wi-Fi, recuperarse de cortes sin perder ni duplicar registros, y completar la prueba de campo con evidencia reproducible. El firmware ya implementa el envio basico, pero sigue pendiente de compilacion y validacion fisica; no presentar el prototipo como una integracion IoT operativa hasta completar esas pruebas.
 
 ## Referencias
 
