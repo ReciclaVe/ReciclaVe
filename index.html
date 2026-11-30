@@ -1235,7 +1235,11 @@
                 <h2>Mapa de puntos IoT</h2>
                 <p id="containers-subtitle" class="muted">Monitoreo de llenado · umbral de alerta 80%</p>
               </div>
-              <button id="simulate-fill" class="button secondary small" type="button" hidden>Simular llenado (Demo)</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <span id="live-sync-badge" class="badge success" hidden>● En vivo (10 s)</span>
+                <button id="refresh-map-btn" class="button ghost small" type="button" hidden>Actualizar ahora</button>
+                <button id="simulate-fill" class="button secondary small" type="button" hidden>Simular llenado (Demo)</button>
+              </div>
             </div>
             <div class="filters" aria-label="Filtros de contenedores">
               <div class="field">
@@ -1848,6 +1852,7 @@
     let containerMarkers = [];
     let routeLayers = [];
     let sessionTimer = null;
+    let livePollTimer = null;
     let currentSection = "";
     let confirmResolver = null;
 
@@ -2122,6 +2127,10 @@
         clearInterval(sessionTimer);
         sessionTimer = null;
       }
+      if (livePollTimer) {
+        clearInterval(livePollTimer);
+        livePollTimer = null;
+      }
       $("session-expiry-banner").hidden = true;
     }
 
@@ -2192,12 +2201,28 @@
       document.body.classList.toggle("has-bottom-bar", user.rol === "chofer_operador");
       activeEntity = user.entidad_id || getActiveDemoEntities()[0]?.id || "";
       startSessionTimer();
+      startLivePolling();
       updateConnectivity();
       renderNavigation();
       if (isPilotMode()) {
         await refreshPilotData();
       }
       renderCurrentSection();
+    }
+
+    function startLivePolling() {
+      if (livePollTimer) clearInterval(livePollTimer);
+      const showLive = isPilotMode();
+      $("live-sync-badge").hidden = !showLive;
+      $("refresh-map-btn").hidden = !showLive;
+      if (!showLive) return;
+
+      livePollTimer = setInterval(async () => {
+        if (document.hidden || !isPilotMode()) return;
+        if (currentSection !== "containers" && currentSection !== "config" && currentSection !== "entity") return;
+        await refreshPilotData();
+        renderCurrentSection();
+      }, 10000);
     }
 
     async function refreshPilotData() {
@@ -2820,7 +2845,7 @@
           const isPendingLoc = p.estado === "ubicacion_pendiente" || p.coord_estado === "pendiente_correccion";
           const locBadge = isPendingLoc ? ` <span class="badge warn">Ubicación pendiente</span>` : "";
           const tele = p.ultima_lectura?.nodo_id
-            ? `${p.ultima_lectura.nodo_id} · ${p.ultima_lectura.bateria_v ?? "–"} V`
+            ? `${p.ultima_lectura.nodo_id} · ${p.ultima_lectura.peso_acumulado_kg ?? 0} kg · ${p.ultima_lectura.bateria_v ?? "–"} V`
             : `${p.latitud}, ${p.longitud} (ref.)`;
           return `<tr class="${pct >= ALERT_THRESHOLD_PCT ? "warning-row" : ""}">
             <td data-label="Punto"><strong>${p.nombre}</strong>${locBadge}</td>
@@ -3829,6 +3854,13 @@
 
     $("generate-route").addEventListener("click", generateRoute);
     $("sync-now").addEventListener("click", drainQueue);
+
+    $("refresh-map-btn").addEventListener("click", async () => {
+      if (!isPilotMode()) return;
+      await refreshPilotData();
+      renderContainerMap();
+      showToast("Mapa y telemetría actualizados.", "info");
+    });
 
     $("refresh-telemetry-btn").addEventListener("click", async () => {
       if (!isPilotMode()) return;

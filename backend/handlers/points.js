@@ -52,14 +52,59 @@ module.exports = function createPointHandlers(context) {
     return user.entidad_id || null;
   }
 
-  async function pointToResponse(point) {
-    const lastReading = await database.get(`
-      SELECT *
-      FROM lecturas
-      WHERE punto_id = ?
-      ORDER BY timestamp DESC
+  async function findLatestEsp32Reading(point) {
+    const contCode = point.codigo_externo.toUpperCase().replace(/^P-/, "CONT-");
+    const node = await database.get(
+      "SELECT nodo_id FROM dispositivos_iot WHERE punto_id = ? LIMIT 1",
+      [point.id],
+    );
+    const nodeId = node?.nodo_id || point.codigo_externo;
+
+    const row = await database.get(`
+      SELECT created_at, contenedor_id, distancia_cm, porcentaje_llenado, peso_kg, bateria_v, alerta_80
+      FROM lecturas_contenedores
+      WHERE contenedor_id IN (?, ?, ?)
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
-    `, [point.id]);
+    `, [point.codigo_externo, contCode, nodeId]);
+
+    if (!row) {
+      return null;
+    }
+
+    return {
+      nodo_id: row.contenedor_id,
+      timestamp: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
+      distancia_cm: Number(row.distancia_cm),
+      ocupacion_pct: Number(row.porcentaje_llenado),
+      peso_acumulado_kg: row.peso_kg === null ? 0 : Number(row.peso_kg),
+      bateria_v: row.bateria_v === null ? null : Number(row.bateria_v),
+      temperatura_c: null,
+      tapa_abierta: false,
+      alerta_80_activa: Boolean(row.alerta_80),
+    };
+  }
+
+  function pickNewestReading(classicReading, esp32Reading) {
+    if (!classicReading) return esp32Reading;
+    if (!esp32Reading) return classicReading;
+    const t1 = Date.parse(classicReading.timestamp) || 0;
+    const t2 = Date.parse(esp32Reading.timestamp) || 0;
+    return t2 >= t1 ? esp32Reading : classicReading;
+  }
+
+  async function pointToResponse(point) {
+    const [lastClassic, lastEsp32] = await Promise.all([
+      database.get(`
+        SELECT *
+        FROM lecturas
+        WHERE punto_id = ?
+        ORDER BY timestamp DESC
+        LIMIT 1
+      `, [point.id]),
+      findLatestEsp32Reading(point),
+    ]);
+    const latest = pickNewestReading(lastClassic, lastEsp32);
 
     return {
       id: point.id,
@@ -73,7 +118,7 @@ module.exports = function createPointHandlers(context) {
       longitud: point.longitud,
       fuente_coordenada: point.fuente_coordenada,
       estado: point.estado,
-      ultima_lectura: readingToResponse(lastReading, point),
+      ultima_lectura: readingToResponse(latest, point),
     };
   }
 
